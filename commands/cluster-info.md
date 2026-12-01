@@ -24,6 +24,10 @@ cluster_stats_pubsub_bytes_received:0
 cluster_stats_module_bytes_sent:0
 cluster_stats_module_bytes_received:0
 total_cluster_links_buffer_limit_exceeded:0
+cluster_io_threaded_reads_processed:0
+cluster_io_threaded_writes_processed:0
+cluster_io_threaded_accepts_processed:0
+cluster_io_main_thread_fallbacks:0
 ```
 
 * `cluster_state`: State is `ok` if the node is able to receive queries. `fail` if there is at least one hash slot which is unbound (no node associated), in error state (node serving it is flagged with FAIL flag), or if the majority of primaries can't be reached by this node.
@@ -46,6 +50,10 @@ total_cluster_links_buffer_limit_exceeded:0
 * `cluster_stats_pubsub_bytes_sent` and `cluster_stats_pubsub_bytes_received`: The portion of `cluster_stats_bytes_sent` and `cluster_stats_bytes_received` used by Pub/Sub global publish and sharded publish propagation, see [Pubsub](../topics/pubsub.md). Added in Valkey 9.1.
 * `cluster_stats_module_bytes_sent` and `cluster_stats_module_bytes_received`: The portion of `cluster_stats_bytes_sent` and `cluster_stats_bytes_received` used by module cluster API messages. Added in Valkey 9.1.
 * `total_cluster_links_buffer_limit_exceeded`: Accumulated count of cluster links freed due to exceeding the `cluster-link-sendbuf-limit` configuration.
+* `cluster_io_threaded_reads_processed`: Number of cluster bus read operations completed by the I/O threads. Added in Valkey 9.2.
+* `cluster_io_threaded_writes_processed`: Number of cluster bus write operations completed by the I/O threads. Added in Valkey 9.2.
+* `cluster_io_threaded_accepts_processed`: Number of inbound cluster bus TLS accepts (handshakes) completed by the I/O threads. Added in Valkey 9.2.
+* `cluster_io_main_thread_fallbacks`: Number of cluster bus read, write, or inbound TLS accept operations performed on the main thread because they could not be offloaded to the I/O threads, either because no I/O threads were active or because the I/O job queue was full. I/O threads are only activated under load, so on a lightly loaded node most cluster bus I/O is expected to be counted here. Added in Valkey 9.2.
 
 The following message-related fields may be included in the reply if the value is not 0:
 Each message type includes statistics on the number of messages sent and received.
