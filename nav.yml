@@ -39,7 +39,16 @@
     - quickstart
     - installation
     - faq
-    - migration
+
+- id: migration
+  title: Migration
+  landing: migration
+  topics:
+    - migration-compatibility
+    - migration-verify
+    - migration-standalone
+    - migration-cluster
+    - migration-command-mapping
 
 - id: command-reference
   title: Command reference
