@@ -45,9 +45,10 @@
   landing: migration
   topics:
     - migration-compatibility
-    - migration-verify
+    - migration-prepare
     - migration-standalone
     - migration-cluster
+    - migration-verify
     - migration-command-mapping
 
 - id: command-reference

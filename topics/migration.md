@@ -67,12 +67,12 @@ To move only some keys, use [`MIGRATE`](migration-standalone.md#migrate-specific
 
 ## Migration steps
 
-1. Choose the method, as described above.
-2. [Check what the method needs](migration-compatibility.md#what-each-method-needs), and the [data types](migration-compatibility.md#data-types) and [modules](migration-compatibility.md#modules) you use.
-3. [Prepare the source server](migration-verify.md#prepare-the-source-server): record the key count, types, and TTLs, and recreate configuration and ACL users on Valkey.
-4. List the commands your application calls and check them against [Command mapping](migration-command-mapping.md).
-5. Migrate the data: [standalone instance](migration-standalone.md) or [cluster](migration-cluster.md).
-6. [Verify the data](migration-verify.md#verify-the-migrated-data), [switch clients](migration-verify.md#switch-clients-to-valkey), and keep a way to [roll back](migration-verify.md#roll-back).
+With your method chosen:
+
+1. [Check what the method needs](migration-compatibility.md#what-each-method-needs), and the [data types](migration-compatibility.md#data-types) and [modules](migration-compatibility.md#modules) you use.
+2. [Prepare the source server](migration-prepare.md): record the key count, types, and TTLs, check the commands your application calls, and recreate configuration and ACL users on Valkey.
+3. Migrate the data: [standalone instance](migration-standalone.md) or [cluster](migration-cluster.md).
+4. [Verify the data](migration-verify.md#verify-the-migrated-data), [switch clients](migration-verify.md#switch-clients-to-valkey), and keep a way to [roll back](migration-verify.md#roll-back).
 
 ## Write to both servers
 

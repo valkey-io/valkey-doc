@@ -1,13 +1,9 @@
 ---
-title: Prepare, verify, and cut over
-description: Inventory the source server, verify migrated data, switch clients to Valkey, and roll back if needed
+title: Verify, switch clients, and roll back
+description: Verify the migrated data, switch clients to Valkey, and roll back if needed
 ---
 
-<!-- TODO: new page. Content to be written and tested before publishing. -->
-
-## Prepare the source server
-
-<!-- TODO: inventory checklist: server and version, modules, persistence (RDB/AOF), ACL users and auth, configuration, client libraries, commands in use (see migration-command-mapping.md) -->
+After the data is on Valkey, check that it matches the source server, then switch clients.
 
 ## Verify the migrated data
 
