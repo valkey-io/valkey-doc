@@ -17,6 +17,17 @@ create more random bytes as needed. This means that the application developer
 should be feel free to abuse `ACL GENPASS` to create as many secure
 pseudorandom strings as needed.
 
+Starting with Valkey 9.2, when Valkey is built with TLS support
+(`BUILD_TLS=yes`) against OpenSSL 3.0 or newer, `ACL GENPASS` doesn't use the
+bundled generator described above. It draws its bytes from OpenSSL's private
+random generator, using the provider selected in `openssl.cnf`. This lets
+deployments that require secrets from a specific validated cryptographic module
+use `ACL GENPASS`. Valkey has no setting for this: the choice of provider is
+made entirely in the OpenSSL configuration. If the provider can't supply random
+bytes, the command returns an error instead of falling back to the bundled
+generator. Builds without TLS, builds against OpenSSL older than 3.0 or
+LibreSSL, and builds with `BUILD_TLS=module` keep using the bundled generator.
+
 The command output is a hexadecimal representation of a binary string.
 By default it emits 256 bits (so 64 hex characters). The user can provide
 an argument in form of number of bits to emit from 1 to 1024 to change
@@ -27,7 +38,10 @@ hex character.
 
 ## Reply
 
-String: pseudorandom data. By default it contains 64 bytes, representing 256 bits of data. If `bits` was given, the output string length is the number of specified bits (rounded to the next multiple of 4) divided by 4.
+Any of the following:
+
+* String: pseudorandom data. By default it contains 64 hex characters, representing 256 bits of data. If `bits` was given, the output string length is the number of specified bits (rounded to the next multiple of 4) divided by 4.
+* Error: `The crypto provider could not supply random bytes`, if Valkey uses an OpenSSL 3 provider (see above) and it can't supply random bytes.
 
 ## Examples
 
