@@ -8,9 +8,7 @@ that needs to be enabled at compile time. See the
 [Valkey build guide](https://github.com/valkey-io/valkey#building-valkey-using-makefile) 
 for more details.
 
-## Getting Started
-
-### Quick start
+## Quick start
 
 To start a TLS-enabled Valkey server:
 
@@ -27,7 +25,7 @@ To connect to this TLS-enabled Valkey server with `valkey-cli`:
         --key /path/to/client.key \
         --cacert /path/to/ca.crt
 
-### TLS listening port
+## TLS listening port
 
 The `tls-port` configuration directive enables accepting SSL/TLS connections on
 the specified port. This is **in addition** to listening on `port` for TCP
@@ -42,7 +40,7 @@ port 0
 tls-port 6379
 ```
 
-### TLS material configuration
+## TLS material configuration
 
 To enable TLS, Valkey must be configured with the appropriate X.509
 certificates and private keys.
@@ -129,7 +127,7 @@ The validation ensures that:
 - Certificates match their corresponding private keys
 - Certificates are within their valid time period
 
-### Client certificate authentication
+## Client certificate authentication
 
 By default, Valkey uses mutual TLS and requires clients to present a
 valid certificate verified against trusted root CAs configured via
@@ -152,7 +150,7 @@ so that authentication is enforced exclusively through mTLS certificates:
 ACL SETUSER client-user on allcommands allkeys
 ```
 
-### Replication
+## Replication
 
 A Valkey primary server handles connecting clients and replica servers in the same
 way, so the above `tls-port` and `tls-auth-clients` directives apply to
@@ -161,12 +159,12 @@ replication links as well.
 On the replica server side, it is necessary to specify `tls-replication yes` to
 use TLS for outgoing connections to the primary.
 
-### Cluster
+## Cluster
 
 When Valkey Cluster is used, use `tls-cluster yes` in order to enable TLS for the
 cluster bus and cross-node connections.
 
-### Sentinel
+## Sentinel
 
 Sentinel inherits its networking configuration from the common Valkey
 configuration, so all of the above applies to Sentinel as well.
@@ -178,13 +176,41 @@ In addition, the very same `tls-replication` directive will determine whether Se
 port, that accepts connections from other Sentinels, will support TLS as well. That is,
 Sentinel will be configured with `tls-port` if and only if `tls-replication` is enabled. 
 
-### Additional configuration
+## Additional configuration
 
 Additional TLS configuration is available to control the choice of TLS protocol
 versions, ciphers and cipher suites, etc. Please consult the self documented
 `valkey.conf` for more information.
 
-### Post-quantum key exchange
+## OpenSSL configuration file
+
+Valkey loads the OpenSSL configuration file at startup, so TLS settings that
+Valkey has no directive for can be set there. Settings in the `system_default`
+section apply to every TLS connection the server makes, including replication
+and cluster bus connections. The available settings are listed in the OpenSSL
+[`SSL_CONF_cmd`](https://docs.openssl.org/3.5/man3/SSL_CONF_cmd/) documentation.
+
+```
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_module
+
+[ssl_module]
+system_default = tls_defaults
+
+[tls_defaults]
+# One setting per line, for example:
+Groups = X25519MLKEM768
+```
+
+Point Valkey at the file with the `OPENSSL_CONF` environment variable:
+
+```
+OPENSSL_CONF=/path/to/openssl.cnf valkey-server /path/to/valkey.conf
+```
+
+## Post-quantum key exchange
 
 Traffic recorded today could be decrypted later by a quantum computer that can
 break the elliptic curve key exchange TLS uses now. Hybrid post-quantum key
@@ -222,35 +248,18 @@ Negotiated TLS1.3 group: X25519MLKEM768
 
 A server that does not support it prints `<NULL>` as the group.
 
-Valkey has no directive for key exchange groups. To change them, use an OpenSSL
-configuration file, which Valkey loads at startup. This example requires
-post-quantum key exchange and rejects clients that support only classical
-groups:
+Valkey has no directive for key exchange groups. To change them, set `Groups`
+in an [OpenSSL configuration file](#openssl-configuration-file). This example
+requires post-quantum key exchange and rejects clients that support only
+classical groups:
 
 ```
-openssl_conf = openssl_init
-
-[openssl_init]
-ssl_conf = ssl_module
-
-[ssl_module]
-system_default = tls_defaults
-
-[tls_defaults]
 Groups = X25519MLKEM768
 ```
 
-Point Valkey at the file with the `OPENSSL_CONF` environment variable:
-
-```
-OPENSSL_CONF=/path/to/openssl-pq.cnf valkey-server /path/to/valkey.conf
-```
-
 To prefer post-quantum key exchange while still accepting classical clients,
-list more groups, for example `Groups = X25519MLKEM768:X25519:secp256r1`. This
-setting applies to every TLS connection the server makes, including replication
-and cluster bus connections.
+list more groups, for example `Groups = X25519MLKEM768:X25519:secp256r1`.
 
-### Performance considerations
+## Performance considerations
 
 TLS adds a layer to the communication stack with overheads due to writing/reading to/from an SSL connection, encryption/decryption and integrity checks. Consequently, using TLS results in a decrease of the achievable throughput per Valkey instance.
