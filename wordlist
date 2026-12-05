@@ -199,6 +199,7 @@ Deauthenticate
 deauthenticate
 deauthenticated
 Deauthenticates
+decrypted
 deduplicated
 deduplication
 Defrag
@@ -1012,6 +1013,7 @@ whos-using-redis
 WQE
 WQEs
 WSL2
+X25519
 x86
 x86-64
 xack
