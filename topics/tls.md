@@ -68,6 +68,24 @@ tls-ca-cert-file /path/to/ca.crt
 tls-ca-cert-dir /path/to/ca-certs/
 ```
 
+**Alternate server certificate and key**
+
+If `tls-cert-file` uses an algorithm that doesn't have wide support yet,
+for example ML-DSA or other Post-Quantum Cryptography (PQC) algorithms,
+older clients may not be able to connect to the server using these certificates.
+Users can configure Valkey with an alternative certificate and private key
+to fall back to in cases like this. This functionality was added in Valkey 9.2.
+The alternate certificate **must** use a different algorithm than the main one
+(for example: two RSA certificates won't work). Both certificates are offered
+to the peer, but which one is picked is negotiated from the signature algorithms
+that both sides support, and `tls-prefer-server-ciphers` decides whose preference
+order wins. This is configured using:
+
+```
+tls-alt-cert-file /path/to/valkey-rsa.crt
+tls-alt-key-file /path/to/valkey-rsa.key
+```
+
 **Client certificate and key (mutual TLS)**
 
 When mutual TLS (mTLS) is enabled, Valkey can be configured with a client
@@ -76,6 +94,17 @@ certificate and private key to authenticate itself to connecting peers:
 ```
 tls-client-cert-file /path/to/client.crt
 tls-client-key-file /path/to/client.key
+```
+
+**Key passphrases**
+
+If a private key is encrypted using a passphrase, the passphrase can be specified
+for the server, alternate, and/or client keys using:
+
+```
+tls-key-file-pass pass1
+tls-alt-key-file-pass pass2
+tls-client-key-file-pass pass3
 ```
 
 **Automatic TLS material reload**
@@ -102,11 +131,26 @@ The validation ensures that:
 
 ### Client certificate authentication
 
-By default, Valkey uses mutual TLS and requires clients to authenticate with a
-valid certificate (authenticated against trusted root CAs specified by
-`ca-cert-file` or `ca-cert-dir`).
+By default, Valkey uses mutual TLS and requires clients to present a
+valid certificate verified against trusted root CAs configured via
+`tls-ca-cert-file` or `tls-ca-cert-dir`. You may use `tls-auth-clients no` 
+to disable client authentication.
 
-You may use `tls-auth-clients no` to disable client authentication.
+The verification of client certificates doesn't by default authenticate the 
+client as a user. It only controls whether the client can connect or not. 
+The client can use the `AUTH` or the `HELLO` command to authenticate using 
+username and password after connecting.
+
+To let clients authenticate as a user with one of the identities in the client 
+certificate, configure `tls-auth-clients-user`.
+When enabled, Valkey automatically authenticates TLS clients as Valkey ACL users
+by extracting a field from the client certificate and looking up a matching user.
+If no match is found, the client remains as the default user.
+When using this feature, it is recommended to configure users without passwords 
+so that authentication is enforced exclusively through mTLS certificates:
+```
+ACL SETUSER client-user on allcommands allkeys
+```
 
 ### Replication
 

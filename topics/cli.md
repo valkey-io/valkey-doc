@@ -25,10 +25,10 @@ This topic covers the different aspects of `valkey-cli`, starting from the simpl
 ## Options
 
 **`-h`** _hostname_
-: Server hostname (default: 127.0.0.1).
+: Server hostname (default: `$VALKEYCLI_HOST` if set, otherwise 127.0.0.1).
 
 **`-p`** _port_
-: Server port (default: 6379).
+: Server port (default: `$VALKEYCLI_PORT` if set, otherwise 6379).
 
 **`-t`** _timeout_
 : Server connection timeout in seconds (decimals allowed).
@@ -45,6 +45,8 @@ This topic covers the different aspects of `valkey-cli`, starting from the simpl
 
 **`--user`** _username_
 : Used to send ACL style 'AUTH username pass'. Needs `-a`.
+  You can also use the `VALKEYCLI_USER` environment variable.
+  (If both are used, this argument takes precedence.)
 
 **`--pass`** _password_
 : Alias of -a for consistency with the new --user option.
@@ -221,6 +223,10 @@ This topic covers the different aspects of `valkey-cli`, starting from the simpl
 : Sample keys looking for hot keys.
   Only works when maxmemory-policy is `*lfu`.
   This is equivalent to --hotkeys-count 16.
+  This scans the keyspace from the client and reads each key's LFU counter, a
+  logarithmic and decaying approximation of access frequency. For server-side
+  tracking that needs no particular eviction policy and reports a rate over a
+  recent window, see [Hot key tracking](hotkeys.md).
 
 **`--hotkeys-count`** _n_
 : Sample keys looking for the n most hot keys.
@@ -406,6 +412,17 @@ perform authentication saving the need of explicitly using the `AUTH` command:
 
 **NOTE:** For security reasons, provide the password to `valkey-cli` automatically via the
 `VALKEYCLI_AUTH` environment variable.
+
+To authenticate as an [ACL user](acl.md), pass the username with `--user`, or set it in
+the `VALKEYCLI_USER` environment variable (Valkey 9.2 and later). The username is only
+sent together with a password, so also set one with `-a`, `--askpass`, or `VALKEYCLI_AUTH`:
+
+    $ export VALKEYCLI_USER=alice
+    $ export VALKEYCLI_AUTH=password
+    $ valkey-cli PING
+    PONG
+
+Command line options take precedence over the environment variables.
 
 Finally, it's possible to send a command that operates on a database number
 other than the default number zero by using the `-n <dbnum>` option:

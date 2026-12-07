@@ -4,6 +4,7 @@ format that is simple to parse by computers and easy to read by humans.
 The optional parameter can be used to select a specific section of information:
 
 *   `server`: General information about the Valkey server
+*   `tls`: TLS information
 *   `clients`: Client connections section
 *   `memory`: Memory consumption related information
 *   `persistence`: RDB and AOF related information
@@ -17,6 +18,7 @@ The optional parameter can be used to select a specific section of information:
 *   `modules`: Modules section
 *   `keyspace`: Database related statistics
 *   `errorstats`: Valkey error statistics
+*   `throttling`: Throttling statistics
 
 It can also take the following values:
 
@@ -250,6 +252,7 @@ used_cpu_sys_children:0.003157
 used_cpu_user_children:0.008264
 used_cpu_sys_main_thread:68.478353
 used_cpu_user_main_thread:219.404508
+used_active_time_main_thread:192.003980
 
 # Modules
 
@@ -261,6 +264,12 @@ cluster_enabled:0
 
 # Keyspace
 ```
+
+## Reply
+
+Verbatim string: a map of info fields, one field per line in the form of `<field>:<value>` where the value can be a comma separated map like `<key>=<val>`. Also contains section header lines starting with `#` and blank lines.
+
+Lines can contain a section name (starting with a `#` character) or a property. All the properties are in the form of `field:value` terminated by `\r\n`.
 
 ## Notes
 
@@ -304,6 +313,17 @@ Here is the meaning of all fields in the **server** section:
 *   `availability_zone`: Inform Valkey of the Availability zone if running in a cloud environment, see `availability-zone` config for more details. Added in Valkey 8.0.
 *   `shutdown_in_milliseconds`: The maximum time remaining for replicas to catch up the replication before completing the shutdown sequence.
     This field is only present during shutdown.
+
+Here is the meaning of all fields in the **TLS** section, added in Valkey 9.1:
+
+*   `tls_server_cert_serial`: The server certificate's serial number
+*   `tls_server_cert_expires_in_seconds`: Time until the server certificate expires
+*   `tls_server_alt_cert_serial`: The [alternate server certificate](../topics/tls.md)'s serial number. Added in Valkey 9.2
+*   `tls_server_alt_cert_expires_in_seconds`: Time until the alternate server certificate expires. Added in Valkey 9.2
+*   `tls_client_cert_serial`: The client certificate's serial number
+*   `tls_client_cert_expires_in_seconds`: Time until the client certificate expires
+*   `tls_ca_cert_serial`: The Certificate Authority (CA) certificate's serial number
+*   `tls_ca_cert_expires_in_seconds`: Time until the CA certificate expires
 
 Here is the meaning of all fields in the **clients** section:
 
@@ -442,6 +462,9 @@ Here is the meaning of all fields in the **persistence** section:
 *   `rdb_last_bgsave_status`: Status of the last RDB file save operation
 *   `rdb_last_bgsave_time_sec`: Duration of the last RDB save operation in seconds, including a diskless replication RDB save
 *   `rdb_current_bgsave_time_sec`: Duration of the on-going RDB save operation if any, including a diskless replication RDB save
+*   `rdb_current_bgsave_type`: The method of the on-going RDB save operation, including a diskless replication RDB save: `fork`, `forkless`, or `none` if no save is in progress. See [Forkless operations](../topics/forkless.md).
+*   `rdb_last_bgsave_type`: The method of the last RDB file save operation: `fork`, `forkless`, or `none` if no save has completed since startup.
+*   `forkless_estimated_seconds_remaining`: Estimated number of seconds until the on-going forkless save or full sync completes, or -1 if none is in progress.
 *   `rdb_last_cow_size`: The size in bytes of copy-on-write memory during
      the last RDB save operation
 *   `rdb_last_load_keys_expired`: Number of volatile keys deleted during the last RDB loading.
@@ -516,7 +539,7 @@ Here is the meaning of all fields in the **stats** section:
 *   `expire_cycle_cpu_milliseconds`: The cumulative amount of time spent on active expiry cycles
 *   `evicted_keys`: Number of evicted keys due to `maxmemory` limit
 *   `evicted_clients`: Number of evicted clients due to `maxmemory-clients` limit.
-*   `evicted_scripts`: Number of evicted EVAL scripts due to LRU policy, see [`EVAL`](eval.md) for more details. Added in Valkey 8.0.
+*   `evicted_scripts`: Number of evicted EVAL scripts, see [Script cache semantics](../topics/eval-intro.md#script-cache-semantics). Added in Valkey 8.0.
 *   `total_eviction_exceeded_time`:  Total time `used_memory` was greater than `maxmemory` since server startup, in milliseconds
 *   `current_eviction_exceeded_time`: The time passed since `used_memory` last rose above `maxmemory`, in milliseconds
 *   `keyspace_hits`: Number of successful lookup of keys in the main dictionary
@@ -597,6 +620,7 @@ If the instance is a replica, these additional fields are provided:
 *   `master_link_status`: Status of the link (up/down)
 *   `master_last_io_seconds_ago`: Number of seconds since the last interaction
      with primary
+*   `last_successful_sync_duration_ms`: The duration of the last successful full sync in milliseconds, or -1 if no successful sync has occurred
 *   `master_sync_in_progress`: Indicate the primary is syncing to the replica
 *   `slave_read_repl_offset`: The read replication offset of the replica instance.
 *   `slave_repl_offset`: The replication offset of the replica instance
@@ -658,6 +682,22 @@ Here is the meaning of all fields in the **cpu** section:
 *   `used_cpu_user_children`: User CPU consumed by the background processes
 *   `used_cpu_sys_main_thread`: System CPU consumed by the Valkey server main thread
 *   `used_cpu_user_main_thread`: User CPU consumed by the Valkey server main thread
+*   `used_active_time_main_thread`: Clock time the Valkey server main thread has spent on actual work,
+    excluding time waiting for work.
+*   `used_active_time_io_thread_N` (where *N* is a number from 1 to the configured number of I/O threads):
+    Clock time each I/O thread spends doing actual work, excluding time waiting for work.
+
+The fields `used_active_time_main_thread` and `used_active_time_io_thread_N`
+were added in Valkey 9.1. They are a better indication than the CPU time metrics
+of the spare capacity of each thread, because Valkey uses busy-waiting when I/O
+threads are used, which makes the CPU time appear to be near 100% even if the
+server has spare capacity for handling more commands.
+
+The active time fields grow linearly with the server load. To understand how to
+interpret them, consider this example: If the main thread's used active time
+increases 5 seconds between two INFO calls 10 seconds apart, it means the main
+thread has spent half of the time executing commands and the other half waiting.
+It means that it's running at 50% of its capacity.
 
 The **commandstats** section provides statistics based on the command type,
  including the number of calls that reached command execution (not rejected),
@@ -713,13 +753,30 @@ For each database, the following line is added:
 
 *   `dbXXX`: `keys=XXX,expires=XXX`
 
+The **throttling** section, contains metrics related to client command throttling.
+
+*   `total_throttled_commands`: Total number of commands deferred across all throttlers since the server started.
+*   `repl_throttle_rate`: Current replication throttle rate in operations per second. `-1` when the throttler is inactive.
+*   `repl_throttle_activation_events`: Number of times the replication throttler has been activated since the server started.
+*   `repl_throttle_below_guardrail_secs`: Seconds the throttle rate has been continuously below the minimum rate guardrail.
+*   `repl_throttle_total_commands`: Number of commands deferred by the replication throttler since the server started.
+
 The **debug** section contains experimental metrics, which might change or get removed in future versions.
 It won't be included when `INFO` or `INFO ALL` are called, and it is returned only when `INFO DEBUG` is used.
 
+*   `used_memory_module_external`: Number of bytes that modules allocated outside the Valkey allocator and reported with `ValkeyModule_IncrExternalMemory` (already included in `used_memory`)
 *   `eventloop_duration_aof_sum`: Total time spent on flushing AOF in eventloop in microseconds
 *   `eventloop_duration_cron_sum`: Total time consumption of cron in microseconds (including serverCron and beforeSleep, but excluding IO and AOF flushing)
 *   `eventloop_duration_max`: The maximal time spent in a single eventloop cycle in microseconds
 *   `eventloop_cmd_per_cycle_max`: The maximal number of commands processed in a single eventloop cycle
+*   `repl_throttle_more_events`: Number of times the replication throttle rate was decreased.
+*   `repl_throttle_less_events`: Number of times the replication throttle rate was increased.
+*   `repl_throttle_current_clients`: Number of clients currently queued by the replication throttler.
+*   `forkless_fallbacks_module`: Number of times a save or full sync used `fork()` instead of a forkless operation because a loaded module does not support forkless operations.
+*   `forkless_fallbacks_slot_import`: Number of times a save or full sync used `fork()` instead of a forkless operation because a slot import was in progress.
+*   `forkless_fallbacks_exclude_data`: Number of times a full sync used `fork()` instead of a forkless operation because an RDB without keyspace data, such as a functions-only RDB, was requested.
+*   `forkless_fallbacks_missing_inband_repl`: Number of times a full sync used `fork()` instead of a forkless operation because the replica does not support forkless full sync.
+*   `forkless_fallbacks_compression`: Number of times a full sync used `fork()` instead of a forkless operation because replication compression was negotiated.
 
 [hcgcpgp]: http://code.google.com/p/google-perftools/
 

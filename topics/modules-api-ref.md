@@ -43,11 +43,13 @@ description: >
 * [Modules utility APIs](#section-modules-utility-apis)
 * [Modules API exporting / importing](#section-modules-api-exporting-importing)
 * [Module Command Filter API](#section-module-command-filter-api)
+* [Module Command Result Event](#section-module-command-result-event)
 * [Scanning keyspace and hashes](#section-scanning-keyspace-and-hashes)
 * [Module fork API](#section-module-fork-api)
 * [Server hooks implementation](#section-server-hooks-implementation)
 * [Module Configurations API](#section-module-configurations-api)
 * [RDB load/save API](#section-rdb-load-save-api)
+* [Scripting Engine API](#section-scripting-engine-api)
 * [Key eviction API](#section-key-eviction-api)
 * [Miscellaneous APIs](#section-miscellaneous-apis)
 * [Defrag API](#section-defrag-api)
@@ -152,6 +154,40 @@ Use like `free()` for memory obtained by [`ValkeyModule_Alloc()`](#ValkeyModule_
 
 Like `strdup()` but returns memory allocated with [`ValkeyModule_Alloc()`](#ValkeyModule_Alloc).
 
+<span id="ValkeyModule_IncrExternalMemory"></span>
+
+### `ValkeyModule_IncrExternalMemory`
+
+    int ValkeyModule_IncrExternalMemory(size_t bytes);
+
+**Available since:** 9.2.0
+
+Report memory obtained outside the server allocator, such as an `mmap()`ed
+region, so it counts toward `used_memory` and maxmemory. Does not allocate.
+
+Report only resident memory, and only memory not already obtained from
+[`ValkeyModule_Alloc()`](#ValkeyModule_Alloc). Each call must be matched by
+[`ValkeyModule_DecrExternalMemory()`](#ValkeyModule_DecrExternalMemory) of the same size.
+
+May be called from a command callback or a thread-safe context.
+
+Returns `VALKEYMODULE_OK`, or `VALKEYMODULE_ERR` with errno set to ERANGE if the
+total would overflow, leaving the accounting unchanged.
+
+<span id="ValkeyModule_DecrExternalMemory"></span>
+
+### `ValkeyModule_DecrExternalMemory`
+
+    int ValkeyModule_DecrExternalMemory(size_t bytes);
+
+**Available since:** 9.2.0
+
+Stop accounting for memory reported with [`ValkeyModule_IncrExternalMemory()`](#ValkeyModule_IncrExternalMemory).
+Frees nothing.
+
+Returns `VALKEYMODULE_OK`, or `VALKEYMODULE_ERR` with errno set to ERANGE if
+`bytes` exceeds the reported total, leaving the accounting unchanged.
+
 <span id="ValkeyModule_PoolAlloc"></span>
 
 ### `ValkeyModule_PoolAlloc`
@@ -164,7 +200,7 @@ Return heap allocated memory that will be freed automatically when the
 module callback function returns. Mostly suitable for small allocations
 that are short living and must be released when the callback returns
 anyway. The returned memory is aligned to the architecture word size
-if at least word size bytes are requested, otherwise it is just
+if at least word size bytes are requested; otherwise, it is just
 aligned to the next power of two, so for example a 3 bytes request is
 4 bytes aligned while a 2 bytes request is 2 bytes aligned.
 
@@ -191,7 +227,7 @@ For examples, see [https://valkey.io/topics/modules-intro](https://valkey.io/top
 
 Return non-zero if a module command, that was declared with the
 flag "getkeys-api", is called in a special way to get the keys positions
-and not to get executed. Otherwise zero is returned.
+and not to get executed. Otherwise, zero is returned.
 
 <span id="ValkeyModule_KeyAtPosWithFlags"></span>
 
@@ -214,8 +250,7 @@ The following is an example of how it could be used:
 
     if (ValkeyModule_IsKeysPositionRequest(ctx)) {
         ValkeyModule_KeyAtPosWithFlags(ctx, 2, VALKEYMODULE_CMD_KEY_RO | VALKEYMODULE_CMD_KEY_ACCESS);
-        ValkeyModule_KeyAtPosWithFlags(ctx, 1, VALKEYMODULE_CMD_KEY_RW | VALKEYMODULE_CMD_KEY_UPDATE |
-`VALKEYMODULE_CMD_KEY_ACCESS`);
+        ValkeyModule_KeyAtPosWithFlags(ctx, 1, VALKEYMODULE_CMD_KEY_RW | VALKEYMODULE_CMD_KEY_UPDATE | VALKEYMODULE_CMD_KEY_ACCESS);
     }
 
  Note: in the example above the get keys API could have been handled by key-specs (preferred).
@@ -243,7 +278,7 @@ were introduced.
 
 Return non-zero if a module command, that was declared with the
 flag "getchannels-api", is called in a special way to get the channel positions
-and not to get executed. Otherwise zero is returned.
+and not to get executed. Otherwise, zero is returned.
 
 <span id="ValkeyModule_ChannelAtPosWithFlags"></span>
 
@@ -306,7 +341,7 @@ The function returns `VALKEYMODULE_ERR` in these cases:
 - The command name contains some chars that are not allowed.
 - A set of invalid flags were passed.
 
-Otherwise `VALKEYMODULE_OK` is returned and the new command is registered.
+Otherwise, `VALKEYMODULE_OK` is returned and the new command is registered.
 
 This function must be called during the initialization of the module
 inside the `ValkeyModule_OnLoad()` function. Calling this function outside
@@ -370,6 +405,8 @@ example "write deny-oom". The set of flags are:
 * **"allow-busy"**: Permit the command while the server is blocked either by
                     a script or by a slow module command, see
                     ValkeyModule_Yield.
+* **"all-dbs"**:     The command accesses all databases and to execute this
+                     command user has to have `alldbs`
 * **"getchannels-api"**: The command implements the interface to return
                          the arguments that are channels.
 
@@ -464,7 +501,7 @@ subcommands)
 
 [`ValkeyModule_AddACLCategory`](#ValkeyModule_AddACLCategory) can be used to add new ACL command categories. Category names
 can only contain alphanumeric characters, underscores, or dashes. Categories can only be added
-during the `ValkeyModule_OnLoad` function. Once a category has been added, it can not be removed.
+during the `ValkeyModule_OnLoad` function. Once a category has been added, it cannot be removed.
 Any module can register a command to any added categories using [`ValkeyModule_SetCommandACLCategories`](#ValkeyModule_SetCommandACLCategories).
 
 Returns:
@@ -838,7 +875,7 @@ The function always returns `VALKEYMODULE_OK`.
 **Available since:** 4.0.3
 
 Return non-zero if the module name is busy.
-Otherwise zero is returned.
+Otherwise, zero is returned.
 
 <span id="ValkeyModule_Milliseconds"></span>
 
@@ -998,6 +1035,22 @@ atomic slot migration. If not set, the module is assumed to not be aware of
 atomic slot migration and CLUSTER MIGRATESLOTS will return an error. Modules
 should set this flag if they understand keys may be loaded during the
 migration but before ownership is transferred.
+
+`VALKEYMODULE_OPTIONS_HANDLE_FORKLESS`:
+When set, this option indicates that the module is capable of handling
+forkless operations (such as a forkless background save). Opting in has the
+following implications the module must acknowledge:
+- While a forkless operation is running, opening a key for write with
+  [`ValkeyModule_OpenKey()`](#ValkeyModule_OpenKey) may return NULL when the key is in use by the operation; the
+  module must handle that NULL return.
+- A module that registers a data type also declares that its RDB save
+  callbacks are thread-safe.
+- A module that registers an `aux_save`/`aux_save2` function must run it only in
+  the `VALKEYMODULE_AUX_BEFORE_RDB` section, and it must export only limited
+  data (this function runs on the main thread and blocks it during a forkless
+  operation).
+When forkless background saving is configured, if any loaded module does not
+set this flag, the server falls back to fork-based saving.
 
 <span id="ValkeyModule_SignalModifiedKey"></span>
 
@@ -1402,7 +1455,7 @@ binary blobs without any encoding care / collation attempt.
 **Available since:** 4.0.0
 
 Append the specified buffer to the string 'str'. The string must be a
-string created by the user that is referenced only a single time, otherwise
+string created by the user that is referenced only a single time; otherwise,
 `VALKEYMODULE_ERR` is returned and the operation is not performed.
 
 <span id="ValkeyModule_TrimStringAllocation"></span>
@@ -1532,6 +1585,24 @@ and not just:
 
 The function always returns `VALKEYMODULE_OK`.
 
+<span id="ValkeyModule_ReplyWithCustomErrorFormat"></span>
+
+### `ValkeyModule_ReplyWithCustomErrorFormat`
+
+    int ValkeyModule_ReplyWithCustomErrorFormat(ValkeyModuleCtx *ctx,
+                                                int update_error_stats,
+                                                const char *fmt,
+                                                ...);
+
+**Available since:** 9.1.0
+
+Reply with a custom error created from a printf format and arguments.
+
+`update_error_stats`: if true server error stats are updated after the reply
+is sent to the client, otherwise no stats are updated.
+
+The function always returns `VALKEYMODULE_OK`.
+
 <span id="ValkeyModule_ReplyWithSimpleString"></span>
 
 ### `ValkeyModule_ReplyWithSimpleString`
@@ -1617,7 +1688,7 @@ The function always returns `VALKEYMODULE_OK`.
 **Available since:** 7.0.0
 
 Add attributes (metadata) to the reply. Should be done before adding the
-actual reply. see [https://valkey.io/topics/protocol#attribute-type](https://valkey.io/topics/protocol#attribute-type)
+actual reply. see [https://valkey.io/topics/protocol](https://valkey.io/topics/protocol)
 
 After starting an attribute's reply, the module must make `len*2` calls to other
 `ReplyWith*` style functions in order to emit the elements of the attribute map.
@@ -1625,7 +1696,7 @@ See Reply APIs section for more details.
 
 Use [`ValkeyModule_ReplySetAttributeLength()`](#ValkeyModule_ReplySetAttributeLength) to set deferred length.
 
-Not supported by RESP2 and will return `VALKEYMODULE_ERR`, otherwise
+Not supported by RESP2 and will return `VALKEYMODULE_ERR`; otherwise,
 the function always returns `VALKEYMODULE_OK`.
 
 <span id="ValkeyModule_ReplyWithNullArray"></span>
@@ -1968,8 +2039,10 @@ immediately.
 
 #### Return value
 
-The command returns `VALKEYMODULE_ERR` if the format specifiers are invalid
-or the command name does not belong to a known command.
+The command returns `VALKEYMODULE_ERR` if the format specifiers are invalid,
+the command name does not belong to a known command, or the server is
+paused for replica traffic (e.g. during CLIENT PAUSE WRITE or CLUSTER
+FAILOVER).
 
 <span id="ValkeyModule_ReplicateVerbatim"></span>
 
@@ -1989,7 +2062,9 @@ the command to the replicas and AOF file exactly as it was called, since
 the command can just be re-executed to deterministically re-create the
 new state starting from the old one.
 
-The function always returns `VALKEYMODULE_OK`.
+The function returns `VALKEYMODULE_ERR` if the server is paused for
+replica traffic (e.g. during CLIENT PAUSE WRITE or CLUSTER FAILOVER),
+otherwise `VALKEYMODULE_OK` is returned.
 
 <span id="section-db-and-key-apis-generic-api"></span>
 
@@ -2008,7 +2083,7 @@ command. The returned ID has a few guarantees:
 
 1. The ID is different for each different client, so if the same client
    executes a module command multiple times, it can be recognized as
-   having the same ID, otherwise the ID will be different.
+   having the same ID; otherwise, the ID will be different.
 2. The ID increases monotonically. Clients connecting to the server later
    are guaranteed to get IDs greater than any past ID previously seen.
 
@@ -2060,7 +2135,7 @@ Returns 0 otherwise (and also if ctx or if the client is NULL).
 
 Return information about the client with the specified ID (that was
 previously obtained via the [`ValkeyModule_GetClientId()`](#ValkeyModule_GetClientId) API). If the
-client exists, `VALKEYMODULE_OK` is returned, otherwise `VALKEYMODULE_ERR`
+client exists, `VALKEYMODULE_OK` is returned; otherwise, `VALKEYMODULE_ERR`
 is returned.
 
 When the client exist and the `ci` pointer is not NULL, but points to
@@ -2088,8 +2163,25 @@ With flags having the following meaning:
     VALKEYMODULE_CLIENTINFO_FLAG_UNIXSOCKET   Client using unix domain socket.
     VALKEYMODULE_CLIENTINFO_FLAG_MULTI        Client in MULTI state.
     VALKEYMODULE_CLIENTINFO_FLAG_READONLY     Client in ReadOnly state.
+    VALKEYMODULE_CLIENTINFO_FLAG_PRIMARY      Client is the replication link
+                                              from this replica's primary,
+                                              over which replicated commands
+                                              are applied.
+    VALKEYMODULE_CLIENTINFO_FLAG_REPLICA      Client is a replica connection.
+                                              Also set for MONITOR clients,
+                                              together with FLAG_MONITOR.
+    VALKEYMODULE_CLIENTINFO_FLAG_MONITOR      Client in monitor mode.
+    VALKEYMODULE_CLIENTINFO_FLAG_MODULE       Client is a module.
+    VALKEYMODULE_CLIENTINFO_FLAG_AUTHENTICATED
+                                              Client has been authenticated.
+    VALKEYMODULE_CLIENTINFO_FLAG_EVER_AUTHENTICATED
+                                              Client has successfully been
+                                              authenticated in its lifetime.
+    VALKEYMODULE_CLIENTINFO_FLAG_FAKE         Fake clients are internal to valkey.
 
-However passing NULL is a way to just check if the client exists in case
+Note: The flags `VALKEYMODULE_CLIENTINFO_FLAG_PRIMARY` and below were added in Valkey 9.1.
+
+Passing NULL is a way to just check if the client exists in case
 we are not interested in any additional information.
 
 This is the correct usage when we want the client info structure
@@ -2165,6 +2257,9 @@ Publish a message to shard-subscribers (see SPUBLISH command).
 **Available since:** 4.0.0
 
 Return the currently selected DB.
+When inside a MULTI/EXEC transaction, returns `transaction_db_id` which tracks
+the DB selected within the transaction (may differ from client->db->id).
+Otherwise, returns the client's actual DB.
 
 <span id="ValkeyModule_GetContextFlags"></span>
 
@@ -2335,6 +2430,14 @@ key does not exist, NULL is returned. However it is still safe to
 call [`ValkeyModule_CloseKey()`](#ValkeyModule_CloseKey) and [`ValkeyModule_KeyType()`](#ValkeyModule_KeyType) on a NULL
 value.
 
+Valkey 9.2+: When opening a key with `VALKEYMODULE_WRITE`, NULL will be returned
+if the key is currently write-locked (i.e. if forkless operations are operating
+on the key).  This change is non-breaking as:
+* Modules have to opt-in using `VALKEYMODULE_OPTIONS_HANDLE_FORKLESS`
+* Module write commands are blocked (before execution), if a declared key is write-locked
+The risk is only for a module that performs [`ValkeyModule_OpenKey()`](#ValkeyModule_OpenKey) on a key which was NOT
+declared in the current command OR arbitrarily opens keys during a timer event.
+
 Extra flags that can be pass to the API under the mode argument:
 * `VALKEYMODULE_OPEN_KEY_NOTOUCH` - Avoid touching the LRU/LFU of the key when opened.
 * `VALKEYMODULE_OPEN_KEY_NONOTIFY` - Don't trigger keyspace event on key misses.
@@ -2381,8 +2484,19 @@ Close a key handle. The key handle is freed and should not be accessed anymore.
 
 **Available since:** 4.0.0
 
-Return the type of the key. If the key pointer is NULL then
-`VALKEYMODULE_KEYTYPE_EMPTY` is returned.
+Return the type of the key as one of the following:
+
+- `VALKEYMODULE_KEYTYPE_EMPTY`
+- `VALKEYMODULE_KEYTYPE_STRING`
+- `VALKEYMODULE_KEYTYPE_LIST`
+- `VALKEYMODULE_KEYTYPE_HASH`
+- `VALKEYMODULE_KEYTYPE_SET`
+- `VALKEYMODULE_KEYTYPE_ZSET`
+- `VALKEYMODULE_KEYTYPE_MODULE`
+- `VALKEYMODULE_KEYTYPE_STREAM`
+- `VALKEYMODULE_KEYTYPE_PATH_HASH`
+
+If the key pointer is NULL then `VALKEYMODULE_KEYTYPE_EMPTY` is returned.
 
 <span id="ValkeyModule_ValueLength"></span>
 
@@ -2406,7 +2520,7 @@ If the key pointer is NULL or the key is empty, zero is returned.
 
 **Available since:** 4.0.0
 
-If the key is open for writing, remove it, and setup the key to
+If the key is open for writing, remove it, and set up the key to
 accept new writes as an empty key (that will be created on demand).
 On success `VALKEYMODULE_OK` is returned. If the key is not open for
 writing `VALKEYMODULE_ERR` is returned.
@@ -2420,7 +2534,7 @@ writing `VALKEYMODULE_ERR` is returned.
 **Available since:** 4.0.7
 
 If the key is open for writing, unlink it (that is delete it in a
-non-blocking way, not reclaiming memory immediately) and setup the key to
+non-blocking way, not reclaiming memory immediately) and set up the key to
 accept new writes as an empty key (that will be created on demand).
 On success `VALKEYMODULE_OK` is returned. If the key is not open for
 writing `VALKEYMODULE_ERR` is returned.
@@ -2915,7 +3029,7 @@ Empty keys will be handled correctly by doing nothing.
 **Available since:** 4.0.0
 
 On success retrieve the double score associated at the sorted set element
-'ele' and returns `VALKEYMODULE_OK`. Otherwise `VALKEYMODULE_ERR` is returned
+'ele' and returns `VALKEYMODULE_OK`. Otherwise, `VALKEYMODULE_ERR` is returned
 to signal one of the following conditions:
 
 * There is no such element 'ele' in the sorted set.
@@ -2944,7 +3058,9 @@ Stop a sorted set iteration.
 
 **Available since:** 4.0.0
 
-Return the "End of range" flag value to signal the end of the iteration.
+Return the "End of range" flag value to signal the end of the iteration:
+set when the range is empty or the most recent step found no element in its
+direction, cleared again by a step that moves.
 
 <span id="ValkeyModule_ZsetFirstInScoreRange"></span>
 
@@ -2958,7 +3074,7 @@ Return the "End of range" flag value to signal the end of the iteration.
 
 **Available since:** 4.0.0
 
-Setup a sorted set iterator seeking the first element in the specified
+Set up a sorted set iterator seeking the first element in the specified
 range. Returns `VALKEYMODULE_OK` if the iterator was correctly initialized
 otherwise `VALKEYMODULE_ERR` is returned in the following conditions:
 
@@ -2970,7 +3086,7 @@ Both can be infinite using the following two macros:
 * `VALKEYMODULE_POSITIVE_INFINITE` for positive infinite value
 * `VALKEYMODULE_NEGATIVE_INFINITE` for negative infinite value
 
-'minex' and 'maxex' parameters, if true, respectively setup a range
+'minex' and 'maxex' parameters, if true, respectively set up a range
 where the min and max value are exclusive (not included) instead of
 inclusive.
 
@@ -2999,7 +3115,7 @@ the range is selected for the start of the iteration instead.
 
 **Available since:** 4.0.0
 
-Setup a sorted set iterator seeking the first element in the specified
+Set up a sorted set iterator seeking the first element in the specified
 lexicographical range. Returns `VALKEYMODULE_OK` if the iterator was correctly
 initialized otherwise `VALKEYMODULE_ERR` is returned in the
 following conditions:
@@ -3067,6 +3183,48 @@ does not include any item at all.
 ## Key API for Hash type
 
 See also [`ValkeyModule_ValueLength()`](#ValkeyModule_ValueLength), which returns the number of fields in a hash.
+
+<span id="ValkeyModule_HashSetStringRef"></span>
+
+### `ValkeyModule_HashSetStringRef`
+
+    int ValkeyModule_HashSetStringRef(ValkeyModuleKey *key,
+                                      ValkeyModuleString *field,
+                                      const char *buf,
+                                      size_t len);
+
+**Available since:** 9.1.0
+
+Sets the value of a hash field to a non-owning string reference (stringRef)
+pointing to the buffer parameter, which remains owned by the module.
+
+NOTE: This API is designed for memory efficiency by avoiding memory duplication
+between the module and the core engine, which is critical when the buffer size is large.
+For example, valkey-search uses this interface to avoid maintaining two copies of the
+indexed vectors.
+
+The function receives the hash key, field name, buffer to share along with its size.
+
+Returns `VALKEYMODULE_OK` on success. Returns `VALKEYMODULE_ERR` if the key or field
+is missing, the key is not a hash, or the update fails.
+
+<span id="ValkeyModule_HashHasStringRef"></span>
+
+### `ValkeyModule_HashHasStringRef`
+
+    int ValkeyModule_HashHasStringRef(ValkeyModuleKey *key,
+                                      ValkeyModuleString *field);
+
+**Available since:** 9.1.0
+
+Checks if the value of a hash entry is a shared string reference (stringRef).
+The function receives the hash key and field name to perform the check against.
+
+Returns 1 if the field exists and holds a string reference. Returns 0 in every
+other case, including a missing or non-hash key, a missing field name and a
+field which doesn't exist or is already expired. Note that the return value is
+a plain boolean and not an OK/ERR status, since `VALKEYMODULE_ERR` can't be told
+apart from a positive answer.
 
 <span id="ValkeyModule_HashSet"></span>
 
@@ -3532,6 +3690,8 @@ Return the reply type as one of the following:
 - `VALKEYMODULE_REPLY_BIG_NUMBER`
 - `VALKEYMODULE_REPLY_VERBATIM_STRING`
 - `VALKEYMODULE_REPLY_ATTRIBUTE`
+- `VALKEYMODULE_REPLY_SIMPLE_STRING`
+- `VALKEYMODULE_REPLY_ARRAY_NULL`
 - `VALKEYMODULE_REPLY_PROMISE`
 
 <span id="ValkeyModule_CallReplyLength"></span>
@@ -3704,7 +3864,7 @@ so the caller will be able to release the private data.
 If the execution was aborted successfully, it is promised that the unblock handler will not be called.
 That said, it is possible that the abort operation will successes but the operation will still continue.
 This can happened if, for example, a module implements some blocking command and does not respect the
-disconnect callback. For server-provided commands this can not happened.
+disconnect callback. For server-provided commands this cannot happened.
 
 <span id="ValkeyModule_CallReplyStringPtr"></span>
 
@@ -3726,7 +3886,7 @@ Return the pointer and length of a string or error reply.
 **Available since:** 4.0.0
 
 Return a new string object from a call reply of type string, error or
-integer. Otherwise (wrong reply type) return NULL.
+integer. Otherwise, (wrong reply type) return NULL.
 
 <span id="ValkeyModule_SetContextUser"></span>
 
@@ -3796,7 +3956,7 @@ Exported API to call any command from modules.
              This flag allows to get the error also as an error CallReply with
              relevant error message.
     * 'D' -- A "Dry Run" mode. Return before executing the underlying call().
-             If everything succeeded, it will return with a NULL, otherwise it will
+             If everything succeeded, it will return with a NULL; otherwise, it will
              return with a CallReply object denoting the error, as if it was called with
              the 'E' code.
     * 'K' -- Allow running blocking commands. If enabled and the command gets blocked, a
@@ -3827,9 +3987,13 @@ Exported API to call any command from modules.
              * ValkeyModule_BlockClient
              * ValkeyModule_GetCurrentUserName
 
+    * 'X' -- Return exact reply types, including the differences between simple
+             string and bulk string, and the RESP 2 difference between nulls
+             and null arrays.
+
 * **...**: The actual arguments to the command.
 
-On success a `ValkeyModuleCallReply` object is returned, otherwise
+On success a `ValkeyModuleCallReply` object is returned; otherwise,
 NULL is returned and errno is set to the following values:
 
 * EBADF: wrong format specifier.
@@ -3853,6 +4017,99 @@ Example code fragment:
      }
 
 This API is documented here: [https://valkey.io/topics/modules-intro](https://valkey.io/topics/modules-intro)
+
+<span id="ValkeyModule_CallArgv"></span>
+
+### `ValkeyModule_CallArgv`
+
+    int ValkeyModule_CallArgv(ValkeyModuleCtx *ctx,
+                              ValkeyModuleString **argv,
+                              int argc,
+                              int flags,
+                              const ValkeyModuleReplyHandlers *resp_handlers,
+                              void *reply_ctx);
+
+**Available since:** 9.2.0
+
+Low-level API to call any command from modules.
+
+This is an optimized version of [`ValkeyModule_Call`](#ValkeyModule_Call) when the module already has the
+arguments prepared as an array of `ValkeyModuleString` pointers. Unlike
+[`ValkeyModule_Call`](#ValkeyModule_Call), this function does not allocate a CallReply object. Instead, the
+reply is delivered directly through the `resp_handlers` callbacks, enabling
+zero-copy pass-through and avoiding intermediate parsing overhead.
+
+This API is synchronous.
+The ownership of the `argv` array remains with the caller. The reply callbacks
+run before this function returns; `reply_ctx` need only remain valid until then.
+
+If infrastructure (such as a forkless operation) prevents the command from
+executing without blocking, sets errno = EAGAIN. With
+`VALKEYMODULE_CALL_ARGV_ERRORS_AS_REPLIES`, delivers an error reply and returns
+`VALKEYMODULE_OK`; otherwise returns `VALKEYMODULE_ERR` without reply callbacks.
+The command has not executed and is not queued for later execution.
+The caller may retry later, but must not busy-wait on the server thread.
+
+* **argv**: The array of arguments.
+* **argc**: The length of the array of arguments.
+* **flags**: A combination of `VALKEYMODULE_CALL_ARGV_`* flags. The supported flags are:
+  * `VALKEYMODULE_CALL_ARGV_REPLICATE`: Propagate the command to replicas and AOF
+    (format specifier: "!").
+  * `VALKEYMODULE_CALL_ARGV_NO_AOF`: Do not propagate the command to the AOF
+    file (format specifier: "A").
+  * `VALKEYMODULE_CALL_ARGV_NO_REPLICAS`: Do not propagate the command to
+    replicas (format specifier: "R").
+  * `VALKEYMODULE_CALL_ARGV_RESP_3`: Request a RESP3 reply from the inner command
+    (format specifier: "3").
+  * `VALKEYMODULE_CALL_ARGV_RESP_AUTO`: Use the same RESP version as the calling
+    client (format specifier: "0"). Recommended for pass-through use cases.
+  * `VALKEYMODULE_CALL_ARGV_RUN_AS_USER`: Run the command with the given user for
+    ACL checks (format specifier: "C").
+  * `VALKEYMODULE_CALL_ARGV_SCRIPT_MODE`: Mark the call as coming from script
+    execution (format specifier: "S").
+  * `VALKEYMODULE_CALL_ARGV_NO_WRITES`: Disallow write commands in this call
+    (format specifier: "W").
+  * `VALKEYMODULE_CALL_ARGV_ERRORS_AS_REPLIES`: Deliver command and validation
+    errors through reply_handlers and return VALKEYMODULE_OK, while leaving
+    errno set for validation errors such as wrong command arity (EINVAL)
+    or infrastructure refusal (EAGAIN).
+    Malformed API calls (EBADF) still return VALKEYMODULE_ERR without callbacks;
+    these indicate module programming errors rather than command errors.
+    errno is set before reply dispatch and again before returning. Callbacks
+    that change errno must preserve it if subsequent callbacks need its value
+    (format specifier: "E").
+  * `VALKEYMODULE_CALL_ARGV_RESPECT_DENY_OOM`: Respect deny-oom policy when
+    executing the command (format specifier: "M").
+  * `VALKEYMODULE_CALL_ARGV_DRY_RUN`: Execute in dry-run mode; implies
+    `VALKEYMODULE_CALL_ARGV_ERRORS_AS_REPLIES`. A successful dry run does not
+    execute the command or invoke reply callbacks (format specifier: "D").
+  * `VALKEYMODULE_CALL_ARGV_REPLY_EXACT`: Request exact reply parsing (do not
+    coerce reply types) (format specifier: "X").
+* **resp_handlers**: Struct of callbacks that receive the command reply. The
+    `onRespAvailable` callback is called first with the raw RESP bytes; if it
+    returns 0 the per-type callbacks are skipped. `onBlocked` is not used.
+    May be NULL to discard the reply. Otherwise, version must be between 1
+    and VALKEYMODULE_REPLY_HANDLERS_VERSION, inclusive.
+
+Returns `VALKEYMODULE_OK` on success. Returns `VALKEYMODULE_ERR` if an error
+occurred before invoking the command and errno is set to one of:
+* EAGAIN: Infrastructure would block the command (delivered through `reply_handlers`
+          and returns VALKEYMODULE_OK when ERRORS_AS_REPLIES is set).
+* EBADF: invalid call arguments, unsupported flags, or an unsupported reply
+         handlers version (returned regardless of ERRORS_AS_REPLIES, without
+         invoking reply callbacks or executing the command).
+* EINVAL: wrong command arity (delivered through `reply_handlers` and returns
+          VALKEYMODULE_OK when ERRORS_AS_REPLIES is set).
+* ENOENT: command does not exist.
+* EPERM: operation in Cluster instance with key in non local slot.
+* EROFS: operation in Cluster instance when a write command is sent
+         in a readonly state.
+* ENETDOWN: operation in Cluster instance when cluster is down.
+* ENOTSUP: No ACL user for the specified module context
+* EACCES: Command cannot be executed, according to ACL rules
+* ENOSPC: Write or deny-oom command is not allowed, e.g. when writes
+        are paused (CLIENT PAUSE, failover)
+* ESPIPE: Command not allowed on script mode
 
 <span id="ValkeyModule_CallReplyProto"></span>
 
@@ -3995,7 +4252,7 @@ happens to be pretty lame as well.
 If [`ValkeyModule_CreateDataType()`](#ValkeyModule_CreateDataType) is called outside of `ValkeyModule_OnLoad()` function,
 there is already a module registering a type with the same name,
 or if the module name or encver is invalid, NULL is returned.
-Otherwise the new type is registered into the server, and a reference of
+Otherwise, the new type is registered into the server, and a reference of
 type `ValkeyModuleType` is returned: the caller of the function should store
 this reference into a global variable to make future use of it in the
 modules type API, since a single module may register multiple types.
@@ -4694,7 +4951,7 @@ For details on other return values and error codes, see the comment block for
 
 **Available since:** 7.2.0
 
-Get the private data that was previusely set on a blocked client
+Get the private data that was previously set on a blocked client
 
 <span id="ValkeyModule_BlockClientSetPrivateData"></span>
 
@@ -4749,7 +5006,7 @@ as well and making it empty again. So when a client is blocked with
 [`ValkeyModule_BlockClientOnKeys()`](#ValkeyModule_BlockClientOnKeys) the reply callback is not called after
 [`ValkeyModule_UnblockClient()`](#ValkeyModule_UnblockClient) is called, but every time a key is signaled as ready:
 if the reply callback can serve the client, it returns `VALKEYMODULE_OK`
-and the client is unblocked, otherwise it will return `VALKEYMODULE_ERR`
+and the client is unblocked; otherwise, it will return `VALKEYMODULE_ERR`
 and we'll try again later.
 
 The reply callback can access the key that was signaled as ready by
@@ -4876,7 +5133,7 @@ Set a callback that will be called if a blocked client disconnects
 before the module has a chance to call [`ValkeyModule_UnblockClient()`](#ValkeyModule_UnblockClient)
 
 Usually what you want to do there, is to cleanup your module state
-so that you can call [`ValkeyModule_UnblockClient()`](#ValkeyModule_UnblockClient) safely, otherwise
+so that you can call [`ValkeyModule_UnblockClient()`](#ValkeyModule_UnblockClient) safely; otherwise,
 the client will remain blocked forever if the timeout is large.
 
 Notes:
@@ -4972,7 +5229,7 @@ Return a context which can be used inside threads to make calls requiring a
 context with certain modules APIs. If 'bc' is not NULL then the module will
 be bound to a blocked client, and it will be possible to use the
 `ValkeyModule_Reply*` family of functions to accumulate a reply for when the
-client will be unblocked. Otherwise the thread safe context will be
+client will be unblocked. Otherwise, the thread safe context will be
 detached by a specific client.
 
 To call non-reply APIs, the thread safe context must be prepared with:
@@ -4982,7 +5239,7 @@ To call non-reply APIs, the thread safe context must be prepared with:
     ValkeyModule_ThreadSafeContextUnlock(ctx);
 
 This is not needed when using `ValkeyModule_Reply*` functions, assuming
-that a blocked client was used when the context was created, otherwise
+that a blocked client was used when the context was created; otherwise,
 no `ValkeyModule_Reply`* call should be made at all.
 
 NOTE: If you're creating a detached thread safe context (bc is NULL),
@@ -5086,18 +5343,20 @@ is interested in. This can be an ORed mask of any of the following flags:
  - `VALKEYMODULE_NOTIFY_EVICTED`: Eviction events
  - `VALKEYMODULE_NOTIFY_STREAM`: Stream events
  - `VALKEYMODULE_NOTIFY_MODULE`: Module types events
- - `VALKEYMODULE_NOTIFY_KEYMISS`: Key-miss events
+ - `VALKEYMODULE_NOTIFY_PATH_HASH`: Path hash events
+ - `VALKEYMODULE_NOTIFY_NEW`: New key events
+ - `VALKEYMODULE_NOTIFY_KEY_MISS`: Key-miss events
                                Notice, key-miss event is the only type
                                of event that is fired from within a read command.
                                Performing ValkeyModule_Call with a write command from within
                                this notification is wrong and discourage. It will
                                cause the read command that trigger the event to be
                                replicated to the AOF/Replica.
- - `VALKEYMODULE_NOTIFY_ALL`: All events (Excluding `VALKEYMODULE_NOTIFY_KEYMISS`)
+ - `VALKEYMODULE_NOTIFY_ALL`: All events (Excluding `VALKEYMODULE_NOTIFY_KEY_MISS` and `VALKEYMODULE_NOTIFY_NEW`)
  - `VALKEYMODULE_NOTIFY_LOADED`: A special notification available only for modules,
                               indicates that the key was loaded from persistence.
                               Notice, when this event fires, the given key
-                              can not be retained, use ValkeyModule_CreateStringFromString
+                              cannot be retained, use ValkeyModule_CreateStringFromString
                               instead.
 
 We do not distinguish between key events and keyspace events, and it is up
@@ -5113,7 +5372,7 @@ The subscriber signature is:
 time. The event string is the actual command being executed, and key is the
 relevant key.
 
-Notification callback gets executed with a context that can not be
+Notification callback gets executed with a context that cannot be
 used to send anything to the client, and has the db number where the event
 occurred as its selected db number.
 
@@ -5201,7 +5460,7 @@ Expose notifyKeyspaceEvent to modules
 
 Register a callback receiver for cluster messages of type 'type'. If there
 was already a registered callback, this will replace the callback function
-with the one provided, otherwise if the callback is set to NULL and there
+with the one provided; otherwise, if the callback is set to NULL and there
 is already a callback for this function, the callback is unregistered
 (so this API call is also used in order to delete the receiver).
 
@@ -5209,7 +5468,10 @@ When a message of this type is received, the registered callback function
 will be invoked with details, including the 40-byte node ID of the sender.
 
 In Valkey 8.1 and later, the node ID is null-terminated. Prior to 8.1, it was
-not null-terminated
+not null-terminated.
+
+Note: Old versions of Valkey could not handle type 255. This was fixed in
+9.1.2, 9.0.6, 8.1.10, 8.0.11 and 7.2.15.
 
 <span id="ValkeyModule_SendClusterMessage"></span>
 
@@ -5223,7 +5485,7 @@ not null-terminated
 
 **Available since:** 5.0.0
 
-Send a message to all the nodes in the cluster if `target` is NULL, otherwise
+Send a message to all the nodes in the cluster if `target` is NULL; otherwise,
 at the specified target, which is a `VALKEYMODULE_NODE_ID_LEN` bytes node ID, as
 returned by the receiver callback or by the nodes iteration functions.
 
@@ -5312,7 +5574,7 @@ cluster mode, zero is returned.
 **Available since:** 5.0.0
 
 Populate the specified info for the node having as ID the specified 'id',
-then returns `VALKEYMODULE_OK`. Otherwise if the format of node ID is invalid
+then returns `VALKEYMODULE_OK`. Otherwise, if the format of node ID is invalid
 or the node ID does not exist from the POV of this local node, `VALKEYMODULE_ERR`
 is returned.
 
@@ -5377,6 +5639,17 @@ With the following effects:
                   Slots information will still be propagated across the
                   cluster, but without effect.
 
+<span id="ValkeyModule_ClusterKeySlotC"></span>
+
+### `ValkeyModule_ClusterKeySlotC`
+
+    unsigned int ValkeyModule_ClusterKeySlotC(const char *key, size_t keylen);
+
+**Available since:** 9.1.0
+
+Returns the cluster slot of a key, similar to the `CLUSTER KEYSLOT` command.
+This function works even if cluster mode is not enabled.
+
 <span id="ValkeyModule_ClusterKeySlot"></span>
 
 ### `ValkeyModule_ClusterKeySlot`
@@ -5385,8 +5658,7 @@ With the following effects:
 
 **Available since:** 8.0.0
 
-Returns the cluster slot of a key, similar to the `CLUSTER KEYSLOT` command.
-This function works even if cluster mode is not enabled.
+Like [`ValkeyModule_ClusterKeySlotC()`](#ValkeyModule_ClusterKeySlotC) but gets the key as a `ValkeyModuleString`.
 
 <span id="ValkeyModule_ClusterCanonicalKeyNameInSlot"></span>
 
@@ -5454,7 +5726,7 @@ statements above mean the same)
 **Available since:** 5.0.0
 
 Stop a timer, returns `VALKEYMODULE_OK` if the timer was found, belonged to the
-calling module, and was stopped, otherwise `VALKEYMODULE_ERR` is returned.
+calling module, and was stopped; otherwise, `VALKEYMODULE_ERR` is returned.
 If not NULL, the data pointer is set to the value of the data argument when
 the timer was created.
 
@@ -5472,7 +5744,7 @@ the timer was created.
 Obtain information about a timer: its remaining time before firing
 (in milliseconds), and the private data pointer associated with the timer.
 If the timer specified does not exist or belongs to a different module
-no information is returned and the function returns `VALKEYMODULE_ERR`, otherwise
+no information is returned and the function returns `VALKEYMODULE_ERR`; otherwise,
 `VALKEYMODULE_OK` is returned. The arguments remaining or data can be NULL if
 the caller does not need certain information.
 
@@ -5499,7 +5771,7 @@ Add a pipe / socket event to the event loop.
     * `VALKEYMODULE_EVENTLOOP_WRITABLE`
     * `VALKEYMODULE_EVENTLOOP_READABLE | VALKEYMODULE_EVENTLOOP_WRITABLE`
 
-On success `VALKEYMODULE_OK` is returned, otherwise
+On success `VALKEYMODULE_OK` is returned; otherwise,
 `VALKEYMODULE_ERR` is returned and errno is set to the following values:
 
 * ERANGE: `fd` is negative or higher than `maxclients` server config.
@@ -5532,7 +5804,7 @@ Delete a pipe / socket event from the event loop.
     * `VALKEYMODULE_EVENTLOOP_WRITABLE`
     * `VALKEYMODULE_EVENTLOOP_READABLE | VALKEYMODULE_EVENTLOOP_WRITABLE`
 
-On success `VALKEYMODULE_OK` is returned, otherwise
+On success `VALKEYMODULE_OK` is returned; otherwise,
 `VALKEYMODULE_ERR` is returned and errno is set to the following values:
 
 * ERANGE: `fd` is negative or higher than `maxclients` server config.
@@ -5596,6 +5868,8 @@ capabilities.
 
 Frees a given user and disconnects all of the clients that have been
 authenticated with it. See [`ValkeyModule_CreateModuleUser`](#ValkeyModule_CreateModuleUser) for detailed usage.
+
+Returns `VALKEYMODULE_OK`.
 
 <span id="ValkeyModule_SetModuleUserACL"></span>
 
@@ -5693,11 +5967,19 @@ The caller should later free the user using the function [`ValkeyModule_FreeModu
 
 Checks if the command can be executed by the user, according to the ACLs associated with it.
 
-On success a `VALKEYMODULE_OK` is returned, otherwise
+On success a `VALKEYMODULE_OK` is returned; otherwise,
 `VALKEYMODULE_ERR` is returned and errno is set to the following values:
 
 * ENOENT: Specified command does not exist.
 * EACCES: Command cannot be executed, according to ACL rules
+
+NOTE: Since 9.1, the underlying ACL check will NOT validate the user's access to the database.
+For users WITHOUT the `alldbs` flag: `VALKEYMODULE_ERR` will be returned for any
+READ or WRITE command, even if the user has permission to access the current database.
+
+For comprehensive ACL validation that handles all types of permissions for users, it is
+recommended to use [`ValkeyModule_ACLCheckPermissions()`](#ValkeyModule_ACLCheckPermissions) instead, which accepts a dbid parameter
+and properly validates access.
 
 <span id="ValkeyModule_ACLCheckKeyPermissions"></span>
 
@@ -5718,7 +6000,7 @@ and `VALKEYMODULE_CMD_KEY_DELETE` flags.
 If no flags are supplied, the user is still required to have some access to the key for
 this command to return successfully.
 
-If the user is able to access the key then `VALKEYMODULE_OK` is returned, otherwise
+If the user is able to access the key then `VALKEYMODULE_OK` is returned; otherwise,
 `VALKEYMODULE_ERR` is returned and errno is set to one of the following values:
 
 * EINVAL: The provided flags are invalid.
@@ -5738,11 +6020,42 @@ Check if the pubsub channel can be accessed by the user based off of the given
 access flags. See [`ValkeyModule_ChannelAtPosWithFlags`](#ValkeyModule_ChannelAtPosWithFlags) for more information about the
 possible flags that can be passed in.
 
-If the user is able to access the pubsub channel then `VALKEYMODULE_OK` is returned, otherwise
+If the user is able to access the pubsub channel then `VALKEYMODULE_OK` is returned; otherwise,
 `VALKEYMODULE_ERR` is returned and errno is set to one of the following values:
 
 * EINVAL: The provided flags are invalid.
 * EACCESS: The user does not have permission to access the pubsub channel.
+
+<span id="ValkeyModule_ACLCheckPermissions"></span>
+
+### `ValkeyModule_ACLCheckPermissions`
+
+    int ValkeyModule_ACLCheckPermissions(ValkeyModuleUser *user,
+                                         ValkeyModuleString **argv,
+                                         int argc,
+                                         int dbid,
+                                         ValkeyModuleACLLogEntryReason *denial_reason);
+
+**Available since:** 9.1.0
+
+Check if the command with its arguments can be executed by the user, according to the
+ACLs associated with it. This function performs a comprehensive ACL check including:
+- Command permissions
+- Key permissions
+- Channel permissions
+- Database permissions
+
+On success `VALKEYMODULE_OK` is returned, otherwise `VALKEYMODULE_ERR` is returned and
+errno is set to one of the following values:
+* EINVAL: Invalid arguments (e.g., negative dbid or dbid >= server.dbnum, command does not exist)
+* EACCES: Permission denied (for any ACL violation)
+
+The optional `denial_reason` parameter can be used to get more specific information about
+why the permission was denied. If provided (not NULL), it will be set to one of:
+* `VALKEYMODULE_ACL_LOG_CMD`: User does not have permission to execute the command
+* `VALKEYMODULE_ACL_LOG_KEY`: User does not have permission to access a key
+* `VALKEYMODULE_ACL_LOG_CHANNEL`: User does not have permission to access a channel
+* `VALKEYMODULE_ACL_LOG_DB`: User does not have permission to access the database
 
 <span id="ValkeyModule_ACLAddLogEntry"></span>
 
@@ -5848,7 +6161,7 @@ are obfuscated in user facing commands such as SLOWLOG or MONITOR, as well as
 never being written to server logs. This command may be called multiple times on the
 same position.
 
-Note that the command name, position 0, can not be redacted.
+Note that the command name, position 0, cannot be redacted.
 
 Returns `VALKEYMODULE_OK` if the argument was redacted and `VALKEYMODULE_ERR` if there
 was an invalid parameter passed in or the position is outside the client
@@ -5939,7 +6252,7 @@ Return the size of the dictionary (number of keys).
 
 Store the specified key into the dictionary, setting its value to the
 pointer 'ptr'. If the key was added with success, since it did not
-already exist, `VALKEYMODULE_OK` is returned. Otherwise if the key already
+already exist, `VALKEYMODULE_OK` is returned. Otherwise, if the key already
 exists the function returns `VALKEYMODULE_ERR`.
 
 <span id="ValkeyModule_DictReplaceC"></span>
@@ -6069,7 +6382,7 @@ just pass NULL with a length of 0.
 
 If the element to start the iteration cannot be seeked based on the
 key and operator passed, [`ValkeyModule_DictNext()`](#ValkeyModule_DictNext) / Prev() will just return
-`VALKEYMODULE_ERR` at the first call, otherwise they'll produce elements.
+`VALKEYMODULE_ERR` at the first call; otherwise, they'll produce elements.
 
 <span id="ValkeyModule_DictIteratorStart"></span>
 
@@ -6139,7 +6452,7 @@ Like [`ValkeyModule_DictIteratorReseekC()`](#ValkeyModule_DictIteratorReseekC) b
 
 Return the current item of the dictionary iterator `di` and steps to the
 next element. If the iterator already yield the last element and there
-are no other elements to return, NULL is returned, otherwise a pointer
+are no other elements to return, NULL is returned; otherwise, a pointer
 to a string representing the key is provided, and the `*keylen` length
 is set by reference (if keylen is not NULL). The `*dataptr`, if not NULL
 is set to the value of the pointer stored at the returned key as auxiliary
@@ -6704,6 +7017,10 @@ position.
 
 Get Client ID for client that issued the command we are filtering
 
+<span id="section-module-command-result-event"></span>
+
+## Module Command Result Event
+
 <span id="ValkeyModule_MallocSize"></span>
 
 ### `ValkeyModule_MallocSize`
@@ -6759,7 +7076,7 @@ it does not include the allocation size of the keys and values.
 
 **Available since:** 6.0.0
 
-Return the a number between 0 to 1 indicating the amount of memory
+Return a number between 0 to 1 indicating the amount of memory
 currently used, relative to the server "maxmemory" configuration.
 
 * 0 - No memory limit configured.
@@ -6820,7 +7137,7 @@ Callback for scan implementation.
     void scan_callback(ValkeyModuleCtx *ctx, ValkeyModuleString *keyname,
                        ValkeyModuleKey *key, void *privdata);
 
-- `ctx`: the module context provided to for the scan.
+- `ctx`: the module context provided for the scan.
 - `keyname`: owned by the caller and need to be retained if used after this
   function.
 - `key`: holds info on the key and value, it is provided as best effort, in
@@ -6886,7 +7203,7 @@ Callback for scan implementation.
 
     void scan_callback(ValkeyModuleKey *key, ValkeyModuleString* field, ValkeyModuleString* value, void *privdata);
 
-- key - the key context provided to for the scan.
+- key - the key context provided for the scan.
 - field - field name, owned by the caller and need to be retained if used
   after this function.
 - value - value string or NULL for set type, owned by the caller and need to
@@ -6917,8 +7234,11 @@ the actual call to [`ValkeyModule_ScanKey`](#ValkeyModule_ScanKey), and re-openi
      ValkeyModule_CloseKey(key);
      ValkeyModule_ScanCursorDestroy(c);
 
-The function will return 1 if there are more elements to scan and 0 otherwise,
-possibly setting errno if the call failed.
+The function will return 1 if there are more elements to scan and 0 otherwise.
+On a return value of 0, errno is set to distinguish the cases:
+  - 0       - the scan completed successfully.
+  - EINVAL  - the key is NULL or not a hash, set or sorted set.
+  - ENOENT  - the cursor is already exhausted (a previous call returned 0).
 It is also possible to restart an existing cursor using [`ValkeyModule_ScanCursorRestart`](#ValkeyModule_ScanCursorRestart).
 
 NOTE: Certain operations are unsafe while iterating the object. For instance
@@ -6928,6 +7248,44 @@ of the iteration (see HSCAN and similar commands documentation), the more
 you play with the elements, the more duplicates you may get. In general
 deleting the current element of the data structure is safe, while removing
 the key you are iterating is not safe.
+
+<span id="ValkeyModule_ScanKeyRawBorrowed"></span>
+
+### `ValkeyModule_ScanKeyRawBorrowed`
+
+    int ValkeyModule_ScanKeyRawBorrowed(ValkeyModuleKey *key,
+                                        ValkeyModuleScanCursor *cursor,
+                                        ValkeyModuleScanKeyRawBorrowedCB fn,
+                                        void *privdata);
+
+**Available since:** 9.2.0
+
+Like [`ValkeyModule_ScanKey`](#ValkeyModule_ScanKey), but each element is delivered to the callback as
+borrowed `(const char *, `size_t`)` byte ranges instead of allocating a
+`ValkeyModuleString` per element. This avoids a per-element allocation on the
+hot reply path. Works on the same key types as [`ValkeyModule_ScanKey`](#ValkeyModule_ScanKey): hash,
+set and sorted set.
+
+    void scan_callback(ValkeyModuleKey *key, const char *field, size_t field_len,
+                       const char *value, size_t value_len, void *privdata);
+
+Per element the callback receives (field, `field_len`, value, `value_len`):
+  - HASH: field = field name,   value = field value.
+  - SET:  field = member,       value = NULL, `value_len` = 0 (sets have no value).
+  - ZSET: field = member,       value = score as a decimal string.
+
+The score string uses the same form as `ZRANGE ... WITHSCORES`: e.g. the score
+1.5 is delivered as "1.5" and 2.0 as "2". ([`ValkeyModule_ScanKey`](#ValkeyModule_ScanKey) instead
+delivers a `%.17Lg`-style rendering for sorted-set scores.)
+
+POINTER LIFETIME: the field and value pointers are only guaranteed to be valid
+for the duration of the callback invocation. A typical use is to reply to the
+calling client from within the callback with [`ValkeyModule_ReplyWithStringBuffer`](#ValkeyModule_ReplyWithStringBuffer).
+To keep a field or value beyond the callback, copy it (for example into a
+`ValkeyModuleString` with [`ValkeyModule_CreateString`](#ValkeyModule_CreateString)).
+
+The usage pattern, return value, errno semantics and iteration-safety notes
+are identical to [`ValkeyModule_ScanKey`](#ValkeyModule_ScanKey).
 
 <span id="section-module-fork-api"></span>
 
@@ -7340,6 +7698,79 @@ Here is a list of events you can use as 'eid' and related sub events:
    Importing keys will not be accessible to clients unless the slot migration
    is COMPLETED.
 
+* `ValkeyModuleEvent_CommandResultSuccess`
+
+    Called after a command completes successfully. This event fires for every
+    successful command execution, including commands called via RM_Call.
+    Modules can subscribe to this event to monitor command execution, collect
+    metrics, or implement audit logging.
+
+    The data pointer can be casted to a ValkeyModuleCommandResultInfo
+    structure with the following fields:
+
+        const char *command_name;        // Full command name (e.g., "SET", "CLIENT|LIST")
+        long long duration_us;           // Command execution time in microseconds
+        long long dirty;                 // Number of keys modified by the command
+        unsigned long long client_id;    // Client ID that executed the command
+        int is_module_client;            // 1 if called via RM_Call, 0 otherwise
+        int argc;                        // Number of command arguments
+        ValkeyModuleString **argv;       // Command arguments (read-only, zero-copy)
+
+    Performance note: Subscribe only to ValkeyModuleEvent_CommandResultFailure
+    if you only need to track failures, as this avoids the overhead of firing
+    callbacks for successful commands.
+
+* `ValkeyModuleEvent_CommandResultFailure`
+
+    Called after a command fails (returns an error). This event fires for every
+    failed command execution, including commands called via RM_Call.
+    Modules can subscribe to this event to monitor errors, implement alerting,
+    or track client misbehavior.
+
+    The data pointer can be casted to a ValkeyModuleCommandResultInfo
+    structure with the same fields as ValkeyModuleEvent_CommandResultSuccess.
+
+    This event is useful for monitoring command failures without the overhead
+    of receiving callbacks for all successful commands.
+
+* `ValkeyModuleEvent_CommandResultRejected`
+
+    Called when a command is rejected before execution for non-ACL reasons
+    (unknown command, wrong arity, OOM, cluster redirect, loading,
+    busy script/module, read-only replica, Pub/Sub context, etc.).
+
+    The subevent is always 0 for this event — there is no subevent breakdown.
+
+    duration_us and dirty are always 0 for this event — the command never ran.
+
+    The data pointer can be casted to a ValkeyModuleCommandResultInfo structure.
+    The `rejection_context` field carries the full error reply string that was
+    sent to the client (e.g. "-OOM command not allowed when used memory >
+    'maxmemory'", "-ERR Command 'multi' not allowed inside a transaction").
+
+* `ValkeyModuleEvent_CommandResultACLRejected`
+
+    Called when a command is rejected before execution due to an ACL check
+    failure, or when an unauthenticated client sends a command (NOAUTH).
+
+    For NOAUTH, see also ValkeyModuleEvent_AuthenticationAttempt
+    which covers AUTH/HELLO command outcomes.
+
+    The subevent is a ValkeyModuleACLLogEntryReason value:
+      - VALKEYMODULE_ACL_LOG_AUTH    (0): NOAUTH — client not yet authenticated
+      - VALKEYMODULE_ACL_LOG_CMD     (1): NOPERM — command not permitted
+      - VALKEYMODULE_ACL_LOG_KEY     (2): NOPERM — key access denied
+      - VALKEYMODULE_ACL_LOG_CHANNEL (3): NOPERM — channel access denied
+      - VALKEYMODULE_ACL_LOG_DB      (4): NOPERM — database access denied
+
+    duration_us and dirty are always 0 for this event — the command never ran.
+
+    The data pointer can be casted to a ValkeyModuleCommandResultInfo structure.
+    The `rejection_context` field carries subevent-specific context:
+      - VALKEYMODULE_ACL_LOG_KEY / VALKEYMODULE_ACL_LOG_CHANNEL:
+        the denied key or channel name from argv
+      - All other ACL subevents: NULL
+
 The function returns `VALKEYMODULE_OK` if the module was successfully subscribed
 for the specified event. If the API is called from a wrong context or unsupported event
 is given then `VALKEYMODULE_ERR` is returned.
@@ -7547,6 +7978,28 @@ Create an integer config that server clients can interact with via the
 `CONFIG SET`, `CONFIG GET`, and `CONFIG REWRITE` commands. See
 [`ValkeyModule_RegisterStringConfig`](#ValkeyModule_RegisterStringConfig) for detailed information about configs.
 
+<span id="ValkeyModule_RegisterUnsignedNumericConfig"></span>
+
+### `ValkeyModule_RegisterUnsignedNumericConfig`
+
+    int ValkeyModule_RegisterUnsignedNumericConfig(ValkeyModuleCtx *ctx,
+                                                   const char *name,
+                                                   unsigned long long default_val,
+                                                   unsigned int flags,
+                                                   unsigned long long min,
+                                                   unsigned long long max,
+                                                   ValkeyModuleConfigGetUnsignedNumericFunc getfn,
+                                                   ValkeyModuleConfigSetUnsignedNumericFunc setfn,
+                                                   ValkeyModuleConfigApplyFunc applyfn,
+                                                   void *privdata);
+
+**Available since:** 9.1.0
+
+
+Create an unsigned integer config that server clients can interact with via the
+`CONFIG SET`, `CONFIG GET`, and `CONFIG REWRITE` commands. See
+[`ValkeyModule_RegisterStringConfig`](#ValkeyModule_RegisterStringConfig) for detailed information about configs.
+
 <span id="ValkeyModule_LoadConfigs"></span>
 
 ### `ValkeyModule_LoadConfigs`
@@ -7604,7 +8057,7 @@ file will be loaded.
 
 `flags` must be zero. This parameter is for future use.
 
-On success `VALKEYMODULE_OK` is returned, otherwise `VALKEYMODULE_ERR` is returned
+On success `VALKEYMODULE_OK` is returned; otherwise, `VALKEYMODULE_ERR` is returned
 and errno is set accordingly.
 
 Example:
@@ -7627,7 +8080,7 @@ Save dataset to the RDB stream.
 
 `flags` must be zero. This parameter is for future use.
 
-On success `VALKEYMODULE_OK` is returned, otherwise `VALKEYMODULE_ERR` is returned
+On success `VALKEYMODULE_OK` is returned; otherwise, `VALKEYMODULE_ERR` is returned
 and errno is set accordingly.
 
 Example:
@@ -7635,6 +8088,10 @@ Example:
     ValkeyModuleRdbStream *s = ValkeyModule_RdbStreamCreateFromFile("exp.rdb");
     ValkeyModule_RdbSave(ctx, s, 0);
     ValkeyModule_RdbStreamFree(s);
+
+<span id="section-scripting-engine-api"></span>
+
+## Scripting Engine API
 
 <span id="ValkeyModule_RegisterScriptingEngine"></span>
 
@@ -7693,6 +8150,78 @@ engine.
 
 It will return `VMSE_STATE_KILLED` if the function was already killed either by
 a `SCRIPT KILL`, or `FUNCTION KILL`.
+
+<span id="ValkeyModule_ScriptingEngineDebuggerLog"></span>
+
+### `ValkeyModule_ScriptingEngineDebuggerLog`
+
+    void ValkeyModule_ScriptingEngineDebuggerLog(ValkeyModuleString *msg,
+                                                 int truncate);
+
+**Available since:** 9.1.0
+
+Function to send string messages to the client during a debug session.
+These messages are buffered in memory, and are only sent to the client when
+`ValkeyModule_VM_ScriptingEngineDebuggerFlushLogs` is called.
+
+- `msg`: the message to send. Ownership of `msg` is transferred to the
+  debugger log. The caller must not free it or access it after this call.
+
+- `truncate`: if set to 1, the message will be truncated to the maximum length
+  configured in the debugger settings.
+
+<span id="ValkeyModule_ScriptingEngineDebuggerLogRespReplyStr"></span>
+
+### `ValkeyModule_ScriptingEngineDebuggerLogRespReplyStr`
+
+    void ValkeyModule_ScriptingEngineDebuggerLogRespReplyStr(const char *reply);
+
+**Available since:** 9.1.0
+
+Function to log a RESP reply C string as debugger output, in a human readable
+format.
+
+If the resulting string is longer than the maximum text length, configured in
+the debugger settings, plus a few more chars used as prefix, it gets truncated.
+
+<span id="ValkeyModule_ScriptingEngineDebuggerLogRespReply"></span>
+
+### `ValkeyModule_ScriptingEngineDebuggerLogRespReply`
+
+    void ValkeyModule_ScriptingEngineDebuggerLogRespReply(ValkeyModuleCallReply *reply);
+
+**Available since:** 9.1.0
+
+Function to log a RESP reply as debugger output, in a human readable format.
+
+If the resulting string is longer than the maximum text length, configured in
+the debugger settings, plus a few more chars used as prefix, it gets truncated.
+
+<span id="ValkeyModule_ScriptingEngineDebuggerFlushLogs"></span>
+
+### `ValkeyModule_ScriptingEngineDebuggerFlushLogs`
+
+    void ValkeyModule_ScriptingEngineDebuggerFlushLogs(void);
+
+**Available since:** 9.1.0
+
+Function to send all debugger messages in the memory buffer written with the
+[`ValkeyModule_ScriptingEngineDebuggerLog`](#ValkeyModule_ScriptingEngineDebuggerLog) function.
+
+<span id="ValkeyModule_ScriptingEngineDebuggerProcessCommands"></span>
+
+### `ValkeyModule_ScriptingEngineDebuggerProcessCommands`
+
+    void ValkeyModule_ScriptingEngineDebuggerProcessCommands(int *client_disconnected,
+                                                             ValkeyModuleString **err);
+
+**Available since:** 9.1.0
+
+Function used to process debugger commands sent by the client.
+
+This function in conjunction with [`ValkeyModule_ScriptingEngineDebuggerLog`](#ValkeyModule_ScriptingEngineDebuggerLog) and
+[`ValkeyModule_ScriptingEngineDebuggerFlushLogs`](#ValkeyModule_ScriptingEngineDebuggerFlushLogs) allows to implement an
+interactive debugging session for scripts executed by the scripting engine.
 
 <span id="section-key-eviction-api"></span>
 
@@ -7940,6 +8469,12 @@ Return the name of the command currently running
 Register a defrag callback for global data, i.e. anything that the module
 may allocate that is not tied to a specific data type.
 
+The callback is invoked with a time limit: it should call [`ValkeyModule_DefragShouldStop()`](#ValkeyModule_DefragShouldStop) periodically, and
+save its position with [`ValkeyModule_DefragCursorSet()`](#ValkeyModule_DefragCursorSet) so a later invocation can resume (using [`ValkeyModule_DefragCursorGet`](#ValkeyModule_DefragCursorGet)).
+
+If a non-zero cursor is set ([`ValkeyModule_DefragCursorSet`](#ValkeyModule_DefragCursorSet)) the function will be invoked repeatedly until a zero
+cursor is returned.
+
 <span id="ValkeyModule_DefragShouldStop"></span>
 
 ### `ValkeyModule_DefragShouldStop`
@@ -7948,7 +8483,7 @@ may allocate that is not tied to a specific data type.
 
 **Available since:** 6.2.0
 
-When the data type defrag callback iterates complex structures, this
+When a defrag callback iterates complex structures, this
 function should be called periodically. A zero (false) return
 indicates the callback may continue its work. A non-zero value (true)
 indicates it should stop.
@@ -7956,8 +8491,9 @@ indicates it should stop.
 When stopped, the callback may use [`ValkeyModule_DefragCursorSet()`](#ValkeyModule_DefragCursorSet) to store its
 position so it can later use [`ValkeyModule_DefragCursorGet()`](#ValkeyModule_DefragCursorGet) to resume defragging.
 
-When stopped and more work is left to be done, the callback should
-return 1. Otherwise, it should return 0.
+When stopped and more work is left to be done, the data type callback
+should return 1. Otherwise, it should return 0. The global callback has no
+return value and reports this through its cursor instead.
 
 NOTE: Modules should consider the frequency in which this function is called,
 so it generally makes sense to do small batches of work in between calls.
@@ -7973,18 +8509,18 @@ so it generally makes sense to do small batches of work in between calls.
 
 Store an arbitrary cursor value for future re-use.
 
-This should only be called if [`ValkeyModule_DefragShouldStop()`](#ValkeyModule_DefragShouldStop) has returned a non-zero
-value and the defrag callback is about to exit without fully iterating its
-data type.
+For a data type callback, this should only be called if [`ValkeyModule_DefragShouldStop()`](#ValkeyModule_DefragShouldStop)
+has returned a non-zero value and the defrag callback is about to exit without
+fully iterating its data type.
 
 This behavior is reserved to cases where late defrag is performed. Late
 defrag is selected for keys that implement the `free_effort` callback and
 return a `free_effort` value that is larger than the defrag
 'active-defrag-max-scan-fields' configuration directive.
 
-Smaller keys, keys that do not implement `free_effort` or the global
-defrag callback are not called in late-defrag mode. In those cases, a
-call to this function will return `VALKEYMODULE_ERR`.
+Smaller keys and keys that do not implement `free_effort` are not called in
+late-defrag mode. In those cases, a call to this function will return
+`VALKEYMODULE_ERR`.
 
 The cursor may be used by the module to represent some progress into the
 module's data type. Modules may also store additional cursor-related
@@ -7992,6 +8528,15 @@ information locally and use the cursor as a flag that indicates when
 traversal of a new key begins. This is possible because the API makes
 a guarantee that concurrent defragmentation of multiple keys will
 not be performed.
+
+A global callback (registered with [`ValkeyModule_RegisterDefragFunc`](#ValkeyModule_RegisterDefragFunc)) always has a cursor
+available, and the cursor is also how it reports completion: 0, the value a
+fresh pass starts from, means done, and non-zero means it will be invoked
+again. The server discards the cursor once the callback completes or the pass
+is interrupted, so a cursor saved before an interruption is never handed
+back. A flush or a database swap does not end defragmentation, so a
+module must still be able to restart when its cursor may be invalid,
+usually just returning a 0 cursor, indicating done.
 
 <span id="ValkeyModule_DefragCursorGet"></span>
 
@@ -8004,7 +8549,7 @@ not be performed.
 
 Fetch a cursor value that has been previously stored using [`ValkeyModule_DefragCursorSet()`](#ValkeyModule_DefragCursorSet).
 
-If not called for a late defrag operation, `VALKEYMODULE_ERR` will be returned and
+If no cursor is available, `VALKEYMODULE_ERR` will be returned and
 the cursor should be ignored. See [`ValkeyModule_DefragCursorSet()`](#ValkeyModule_DefragCursorSet) for more details on
 defrag cursors.
 
@@ -8034,7 +8579,7 @@ be used again.
     ValkeyModuleString *ValkeyModule_DefragValkeyModuleString(ValkeyModuleDefragCtx *ctx,
                                                               ValkeyModuleString *str);
 
-**Available since:** 7.2.5
+**Available since:** 7.2.4
 
 Defrag a `ValkeyModuleString` previously allocated by [`ValkeyModule_Alloc`](#ValkeyModule_Alloc), [`ValkeyModule_Calloc`](#ValkeyModule_Calloc), etc.
 See [`ValkeyModule_DefragAlloc()`](#ValkeyModule_DefragAlloc) for more information on how the defragmentation process
@@ -8068,6 +8613,32 @@ There is no guarantee that the key name is always available, so this may return 
 Returns the database id of the key currently being processed.
 There is no guarantee that this info is always available, so this may return -1.
 
+<span id="ValkeyModule_ACLCheckKeyPrefixPermissions"></span>
+
+### `ValkeyModule_ACLCheckKeyPrefixPermissions`
+
+    int ValkeyModule_ACLCheckKeyPrefixPermissions(ValkeyModuleUser *user,
+                                                  const char *key,
+                                                  size_t len,
+                                                  unsigned int flags);
+
+**Available since:** 9.1.0
+
+This function verifies that the user is authorized to carry out the operations indicated in the
+`flags` parameter on keys that begin with the specified prefix.
+
+This function validates that the supplied ACL flags are a subset of the allowed key‑access flags
+(`VALKEYMODULE_CMD_KEY_ACCESS`,`VALKEYMODULE_CMD_KEY_INSERT`, `VALKEYMODULE_CMD_KEY_DELETE`,
+`VALKEYMODULE_CMD_KEY_UPDATE`). It then converts the flags into key‑specification flags (`CMD_KEY_*`) and calls
+`ACLUserCheckKeyPerm` to ensure the user has permission for the specified key prefix.
+
+If any check fails, returns `VALKEYMODULE_ERR` and sets `errno` to the appropriate error code:
+
+- `EINVAL` for invalid flags or NULL user
+- `EACCES` for insufficient permissions
+
+ Otherwise it returns `VALKEYMODULE_OK`.
+
 <span id="section-function-index"></span>
 
 ## Function index
@@ -8077,6 +8648,8 @@ There is no guarantee that this info is always available, so this may return -1.
 * [`ValkeyModule_ACLCheckChannelPermissions`](#ValkeyModule_ACLCheckChannelPermissions)
 * [`ValkeyModule_ACLCheckCommandPermissions`](#ValkeyModule_ACLCheckCommandPermissions)
 * [`ValkeyModule_ACLCheckKeyPermissions`](#ValkeyModule_ACLCheckKeyPermissions)
+* [`ValkeyModule_ACLCheckKeyPrefixPermissions`](#ValkeyModule_ACLCheckKeyPrefixPermissions)
+* [`ValkeyModule_ACLCheckPermissions`](#ValkeyModule_ACLCheckPermissions)
 * [`ValkeyModule_AbortBlock`](#ValkeyModule_AbortBlock)
 * [`ValkeyModule_AddACLCategory`](#ValkeyModule_AddACLCategory)
 * [`ValkeyModule_AddPostNotificationJob`](#ValkeyModule_AddPostNotificationJob)
@@ -8096,6 +8669,7 @@ There is no guarantee that this info is always available, so this may return -1.
 * [`ValkeyModule_BlockedClientMeasureTimeStart`](#ValkeyModule_BlockedClientMeasureTimeStart)
 * [`ValkeyModule_CachedMicroseconds`](#ValkeyModule_CachedMicroseconds)
 * [`ValkeyModule_Call`](#ValkeyModule_Call)
+* [`ValkeyModule_CallArgv`](#ValkeyModule_CallArgv)
 * [`ValkeyModule_CallReplyArrayElement`](#ValkeyModule_CallReplyArrayElement)
 * [`ValkeyModule_CallReplyAttribute`](#ValkeyModule_CallReplyAttribute)
 * [`ValkeyModule_CallReplyAttributeElement`](#ValkeyModule_CallReplyAttributeElement)
@@ -8117,6 +8691,7 @@ There is no guarantee that this info is always available, so this may return -1.
 * [`ValkeyModule_CloseKey`](#ValkeyModule_CloseKey)
 * [`ValkeyModule_ClusterCanonicalKeyNameInSlot`](#ValkeyModule_ClusterCanonicalKeyNameInSlot)
 * [`ValkeyModule_ClusterKeySlot`](#ValkeyModule_ClusterKeySlot)
+* [`ValkeyModule_ClusterKeySlotC`](#ValkeyModule_ClusterKeySlotC)
 * [`ValkeyModule_CommandFilterArgDelete`](#ValkeyModule_CommandFilterArgDelete)
 * [`ValkeyModule_CommandFilterArgGet`](#ValkeyModule_CommandFilterArgGet)
 * [`ValkeyModule_CommandFilterArgInsert`](#ValkeyModule_CommandFilterArgInsert)
@@ -8140,6 +8715,7 @@ There is no guarantee that this info is always available, so this may return -1.
 * [`ValkeyModule_CreateTimer`](#ValkeyModule_CreateTimer)
 * [`ValkeyModule_DbSize`](#ValkeyModule_DbSize)
 * [`ValkeyModule_DeauthenticateAndCloseClient`](#ValkeyModule_DeauthenticateAndCloseClient)
+* [`ValkeyModule_DecrExternalMemory`](#ValkeyModule_DecrExternalMemory)
 * [`ValkeyModule_DefragAlloc`](#ValkeyModule_DefragAlloc)
 * [`ValkeyModule_DefragCursorGet`](#ValkeyModule_DefragCursorGet)
 * [`ValkeyModule_DefragCursorSet`](#ValkeyModule_DefragCursorSet)
@@ -8239,8 +8815,11 @@ There is no guarantee that this info is always available, so this may return -1.
 * [`ValkeyModule_GetTypeMethodVersion`](#ValkeyModule_GetTypeMethodVersion)
 * [`ValkeyModule_GetUsedMemoryRatio`](#ValkeyModule_GetUsedMemoryRatio)
 * [`ValkeyModule_HashGet`](#ValkeyModule_HashGet)
+* [`ValkeyModule_HashHasStringRef`](#ValkeyModule_HashHasStringRef)
 * [`ValkeyModule_HashSet`](#ValkeyModule_HashSet)
+* [`ValkeyModule_HashSetStringRef`](#ValkeyModule_HashSetStringRef)
 * [`ValkeyModule_HoldString`](#ValkeyModule_HoldString)
+* [`ValkeyModule_IncrExternalMemory`](#ValkeyModule_IncrExternalMemory)
 * [`ValkeyModule_InfoAddFieldCString`](#ValkeyModule_InfoAddFieldCString)
 * [`ValkeyModule_InfoAddFieldDouble`](#ValkeyModule_InfoAddFieldDouble)
 * [`ValkeyModule_InfoAddFieldLongLong`](#ValkeyModule_InfoAddFieldLongLong)
@@ -8314,6 +8893,7 @@ There is no guarantee that this info is always available, so this may return -1.
 * [`ValkeyModule_RegisterNumericConfig`](#ValkeyModule_RegisterNumericConfig)
 * [`ValkeyModule_RegisterScriptingEngine`](#ValkeyModule_RegisterScriptingEngine)
 * [`ValkeyModule_RegisterStringConfig`](#ValkeyModule_RegisterStringConfig)
+* [`ValkeyModule_RegisterUnsignedNumericConfig`](#ValkeyModule_RegisterUnsignedNumericConfig)
 * [`ValkeyModule_Replicate`](#ValkeyModule_Replicate)
 * [`ValkeyModule_ReplicateVerbatim`](#ValkeyModule_ReplicateVerbatim)
 * [`ValkeyModule_ReplySetArrayLength`](#ValkeyModule_ReplySetArrayLength)
@@ -8326,6 +8906,7 @@ There is no guarantee that this info is always available, so this may return -1.
 * [`ValkeyModule_ReplyWithBool`](#ValkeyModule_ReplyWithBool)
 * [`ValkeyModule_ReplyWithCString`](#ValkeyModule_ReplyWithCString)
 * [`ValkeyModule_ReplyWithCallReply`](#ValkeyModule_ReplyWithCallReply)
+* [`ValkeyModule_ReplyWithCustomErrorFormat`](#ValkeyModule_ReplyWithCustomErrorFormat)
 * [`ValkeyModule_ReplyWithDouble`](#ValkeyModule_ReplyWithDouble)
 * [`ValkeyModule_ReplyWithEmptyArray`](#ValkeyModule_ReplyWithEmptyArray)
 * [`ValkeyModule_ReplyWithEmptyString`](#ValkeyModule_ReplyWithEmptyString)
@@ -8357,6 +8938,12 @@ There is no guarantee that this info is always available, so this may return -1.
 * [`ValkeyModule_ScanCursorDestroy`](#ValkeyModule_ScanCursorDestroy)
 * [`ValkeyModule_ScanCursorRestart`](#ValkeyModule_ScanCursorRestart)
 * [`ValkeyModule_ScanKey`](#ValkeyModule_ScanKey)
+* [`ValkeyModule_ScanKeyRawBorrowed`](#ValkeyModule_ScanKeyRawBorrowed)
+* [`ValkeyModule_ScriptingEngineDebuggerFlushLogs`](#ValkeyModule_ScriptingEngineDebuggerFlushLogs)
+* [`ValkeyModule_ScriptingEngineDebuggerLog`](#ValkeyModule_ScriptingEngineDebuggerLog)
+* [`ValkeyModule_ScriptingEngineDebuggerLogRespReply`](#ValkeyModule_ScriptingEngineDebuggerLogRespReply)
+* [`ValkeyModule_ScriptingEngineDebuggerLogRespReplyStr`](#ValkeyModule_ScriptingEngineDebuggerLogRespReplyStr)
+* [`ValkeyModule_ScriptingEngineDebuggerProcessCommands`](#ValkeyModule_ScriptingEngineDebuggerProcessCommands)
 * [`ValkeyModule_SelectDb`](#ValkeyModule_SelectDb)
 * [`ValkeyModule_SendChildHeartbeat`](#ValkeyModule_SendChildHeartbeat)
 * [`ValkeyModule_SendClusterMessage`](#ValkeyModule_SendClusterMessage)

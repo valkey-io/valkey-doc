@@ -19,7 +19,7 @@ If you just want to try Valkey quickly, head over to [Try-Valkey](https://valkey
 
 Once connected with Valkey, you can interact by issuing commands to store and retrieve data. Valkey behaves like a **remote dictionary** – you can think of it as a giant hash map on a server. Each piece of data is stored under a unique **key**, and you use commands to read or modify values associated with those keys.
 
-Let’s walk through some fundamental operations **** with two of the most commonly used data types in Valkey: **strings** and **hashes**.
+Let’s walk through some fundamental operations with two of the most commonly used data types in Valkey, **strings** and **hashes**, using [`valkey-cli`](cli.md), the Valkey command line interface.
 
 * **Strings:** The simplest data type in Valkey is a string (binary-safe sequence of bytes). You can store text or binary data under a key. For example, to store a string value and then retrieve it:
 
@@ -110,6 +110,7 @@ Now that you have Valkey running and understand the basics, you can explore more
     * **[Valkey Bloom](bloomfilters.md)**
     * **[Valkey LDAP](ldap.md)**
     * **[Valkey Search](search.md)**
+    * **[Valkey Large Object](large-object.md)** (version 0.x)
 * **Publish/Subscribe Messaging:** Dive into Valkey’s Pub/Sub feature to build real-time apps (such as chat systems o live notifications). See the [**Pub/Sub** section](pubsub.md) of the docs for patterns and best practices (Valkey’s Pub/Sub supports pattern subscriptions and sharded channels for scalability).
 * **Clustering and High Availability:** When you need to scale out or ensure uptime, Valkey Cluster mode allows sharding data across multiple nodes with automatic failover. Check out the **[Valkey Cluster tutorial](cluster-tutorial.md)** for a step-by-step guide to setting up a cluster and using replication.
 * **Further Documentation:** Explore the **[Valkey Documentation by Topic](index.md)** for in-depth guides on persistence, security, Lua scripting, modules, and more. Key references include the [Commands Reference](../commands/) for details on every command, and the [FAQ](faq.md) for answers to common questions.
