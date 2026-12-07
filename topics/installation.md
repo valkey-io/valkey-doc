@@ -22,15 +22,17 @@ To run Valkey as a service that starts on boot, see [Install Valkey as a system 
 
 ### Install Valkey from source
 
-Download a source tarball from the [GitHub Releases](https://github.com/valkey-io/valkey/releases) page. Unpack it (e.g. `tar -xzvf valkey-<version>.tar.gz`) and follow the instructions in the included `README.md`.
+Download a source tarball from the [GitHub Releases](https://github.com/valkey-io/valkey/releases) page. Unpack it, replacing `9.2.1` with the version you downloaded (e.g. `tar -xzvf valkey-9.2.1.tar.gz`), and follow the instructions in the included `README.md`.
 
 ### Install Valkey using Docker
 
-Start a container and publish the default port to the host:
+Start a container and publish the default port on the host's loopback interface:
 
 ```bash
-docker run --name valkey -p 6379:6379 -d valkey/valkey
+docker run --name valkey -p 127.0.0.1:6379:6379 -d valkey/valkey
 ```
+
+**Note:** The `valkey/valkey` image turns off protected mode and sets no password. Publishing the port on all interfaces (`-p 6379:6379`) makes the instance reachable from other machines without authentication. Set up authentication first; see [Securing Valkey](#securing-valkey).
 
 To use `valkey-cli` without installing it on the host, run it inside the container:
 

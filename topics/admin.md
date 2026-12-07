@@ -30,7 +30,7 @@ description: Advice for configuring and managing Valkey in production
 
 ### Replication
 
-* Set up a non-trivial replication backlog in proportion to the amount of memory Valkey is using. The backlog allows replicas to sync with the primary instance much more easily.
+* Size the replication backlog (`repl-backlog-size`, 10 MB by default) to hold the write traffic the primary receives during the longest replica disconnection you expect. When a replica reconnects within that window, it can do a partial resynchronization instead of a full one.
 
 * If you use replication, Valkey performs RDB saves even if persistence is disabled. (This does not apply to diskless replication.) If you don't have disk usage on the primary, enable diskless replication.
 
