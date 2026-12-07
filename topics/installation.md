@@ -70,7 +70,7 @@ You can use the [pkgs.org](https://pkgs.org/download/valkey) website (linux/unix
 
 #### apt (Debian based)
 
-Valkey is currently available on the following Debian-based distributions: Debian/Ubuntu/Mint/Devuan/Raspbian/PureOS.
+Valkey is currently available on the following Debian-based distributions: Debian/Ubuntu/Mint/Devuan/Raspbian/PureOS/Kali Linux.
 
 Install Valkey using the following apt commands:
 
@@ -82,7 +82,15 @@ sudo apt install valkey-server valkey-tools
 sudo apt install valkey-redis-compat
 ```
 
-#### apk (Alpine Linux/Kali Linux/Wolfi)
+**Note:** `valkey-server` also provides the name `valkey`, so `sudo apt install valkey` installs the same packages.
+
+On Debian 12 (bookworm), Valkey is only available from the `bookworm-backports` repository. After [enabling backports](https://backports.debian.org/Instructions/), install it with:
+
+```bash
+sudo apt install -t bookworm-backports valkey-server valkey-tools
+```
+
+#### apk (Alpine Linux/Wolfi)
 
 Install Valkey using the following apk commands:
 
@@ -102,9 +110,9 @@ Install Valkey using the following yum commands:
 
 ```bash
 sudo yum install valkey
-# For symlinked binaries to redis-cli and redis-server
+# For symlinked binaries to redis-cli and redis-server (Fedora only)
 sudo yum install valkey-compat-redis
-# For valkey-doc (can be used with man, e.g. `man hgetall`, `man valkey.conf`, etc.)
+# For valkey-doc (Fedora only; can be used with man, e.g. `man hgetall`, `man valkey.conf`, etc.)
 sudo yum install valkey-doc
 ```
 
@@ -131,7 +139,7 @@ Install Valkey using the following commands:
 # ALT Linux
 sudo apt-get install valkey
 # Arch Linux/Manjaro
-sudo pacman -S valkey
+sudo pacman -Syu valkey
 # FreeBSD
 sudo pkg install valkey
 # NixOS
@@ -217,11 +225,11 @@ You'll find a [full list of clients for different languages on this page](../cli
 
 ## Valkey persistence
 
-If you start Valkey with the default configuration, Valkey spontaneously saves the dataset only intermittently. For example, after at least five minutes if you have at least 100 changes in your data.
+With the default configuration, Valkey saves a snapshot of the dataset to disk only from time to time. For example, after at least five minutes if you have at least 100 changes in your data. If Valkey stops unexpectedly, any changes made after the last snapshot are lost.
 
-If you want your database to persist and be reloaded after a restart, make sure to call the [SAVE](../commands/save.md) command manually every time you want to force a data set snapshot.
+To force a snapshot at any time, use the [`BGSAVE`](../commands/bgsave.md) command, which saves in the background, or the [SAVE](../commands/save.md) command, which blocks the server until the snapshot is complete. For stronger durability, enable append-only file (AOF) persistence.
 
-Alternatively, you can save the data on disk before quitting by using the [SHUTDOWN](../commands/shutdown.md) command:
+You can also save the data on disk before quitting by using the [SHUTDOWN](../commands/shutdown.md) command:
 
 ```bash
 $ valkey-cli shutdown
@@ -236,8 +244,7 @@ For more information on how persistence works, see [Persistence](persistence.md)
 Running Valkey from the command line is fine for development. However, for an actual application to run on a real server, it's highly recommended to install Valkey as a system service so that everything starts properly after a system restart.
 The available packages for supported Linux distributions already include the capability of starting the Valkey server as a service.
 
-Valkey supports systemd, but this document was written for init scripts, before systemd was widely adopted.
-For systemd, the Valkey source includes example unit files in the `utils` directory: `systemd-valkey_server.service` and `systemd-valkey_multiple_servers@.service`.
+If you build Valkey from source and use systemd, the Valkey source includes example unit files in the `utils` directory: `systemd-valkey_server.service` and `systemd-valkey_multiple_servers@.service`.
 
 The remainder of this section explains how to set up Valkey using the SysV init script included in the Valkey source, for distributions that use SysV init, such as Devuan or Debian without systemd.
 
