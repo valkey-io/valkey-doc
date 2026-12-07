@@ -2,7 +2,7 @@ Returns if `member` is a member of the set stored at `key`.
 
 By default, a missing key is treated as an empty set, so `SISMEMBER` returns `0`
 both when the key does not exist and when the set does not contain `member`.
-The `XX` option (Valkey 9.2 and later) tells these two cases apart: with `XX`,
+The `XX` option tells these two cases apart: with `XX`,
 `SISMEMBER` returns `-1` when the key does not exist.
 
 ## Options
