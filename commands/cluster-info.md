@@ -15,9 +15,19 @@ cluster_known_nodes:6
 cluster_size:3
 cluster_current_epoch:6
 cluster_my_epoch:2
+cluster_config_save_status:ok
+cluster_config_last_save_time:1788000000
 cluster_stats_messages_sent:1483972
 cluster_stats_messages_received:1483968
+cluster_stats_bytes_sent:3248192
+cluster_stats_bytes_received:3248080
+cluster_stats_pubsub_bytes_sent:0
+cluster_stats_pubsub_bytes_received:0
+cluster_stats_module_bytes_sent:0
+cluster_stats_module_bytes_received:0
 total_cluster_links_buffer_limit_exceeded:0
+total_cluster_links_established_inbound:5
+total_cluster_links_established_outbound:5
 cluster_io_threaded_reads_processed:0
 cluster_io_threaded_writes_processed:0
 cluster_io_threaded_accepts_processed:0
@@ -37,9 +47,17 @@ cluster_io_main_thread_fallbacks:0
 * `cluster_size`: The number of primary nodes serving at least one hash slot in the cluster.
 * `cluster_current_epoch`: The local [Current Epoch](../topics/cluster-spec.md#cluster-current-epoch). This is used in order to create unique increasing version numbers during fail overs.
 * `cluster_my_epoch`: The [Config Epoch](../topics/cluster-spec.md#configuration-epoch) of the node we are talking with. This is the current configuration version assigned to this node.
+* `cluster_config_save_status`: Result of the last save of the cluster configuration file (`nodes.conf`), either `ok` or `err`. Available since Valkey 9.2.
+* `cluster_config_last_save_time`: Unix time of the last successful save of the cluster configuration file. Available since Valkey 9.2.
 * `cluster_stats_messages_sent`: Number of messages sent via the cluster node-to-node binary bus.
 * `cluster_stats_messages_received`: Number of messages received via the cluster node-to-node binary bus.
+* `cluster_stats_bytes_sent`: Number of bytes sent via the cluster node-to-node binary bus, across all message types. Added in Valkey 9.1.
+* `cluster_stats_bytes_received`: Number of bytes received via the cluster node-to-node binary bus, across all message types. Added in Valkey 9.1.
+* `cluster_stats_pubsub_bytes_sent` and `cluster_stats_pubsub_bytes_received`: The portion of `cluster_stats_bytes_sent` and `cluster_stats_bytes_received` used by Pub/Sub global publish and sharded publish propagation, see [Pubsub](../topics/pubsub.md). Added in Valkey 9.1.
+* `cluster_stats_module_bytes_sent` and `cluster_stats_module_bytes_received`: The portion of `cluster_stats_bytes_sent` and `cluster_stats_bytes_received` used by module cluster API messages. Added in Valkey 9.1.
 * `total_cluster_links_buffer_limit_exceeded`: Accumulated count of cluster links freed due to exceeding the `cluster-link-sendbuf-limit` configuration.
+* `total_cluster_links_established_inbound`: Accumulated count of inbound cluster links established with other nodes. Available since Valkey 9.2.
+* `total_cluster_links_established_outbound`: Accumulated count of outbound cluster links established with other nodes. Available since Valkey 9.2.
 * `cluster_io_threaded_reads_processed`: Number of cluster bus read operations completed by the I/O threads. Added in Valkey 9.2.
 * `cluster_io_threaded_writes_processed`: Number of cluster bus write operations completed by the I/O threads. Added in Valkey 9.2.
 * `cluster_io_threaded_accepts_processed`: Number of inbound cluster bus TLS accepts (handshakes) completed by the I/O threads. Added in Valkey 9.2.
