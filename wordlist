@@ -2,6 +2,20 @@
 [\w-]+\.\w+
 \d+\w+.*
 .rdb
+BF16
+BFLOAT16
+Configurables
+configurables
+dtype
+FF0C
+fullwidth
+Haswell
+ideographic
+lossy
+NEON-BF16
+revalidate
+SVE-BF16
+unnormalized
 ˈrɛd-ɪs
 A1
 AArch64
@@ -70,6 +84,7 @@ backslashed
 backticks
 backtrace
 balancer
+balancer.
 bazzar
 bc
 bcc
@@ -104,6 +119,7 @@ breakpoint
 broadcasted
 brpop
 bt
+btree
 btree1-az
 C[1-9]
 cacert
@@ -120,6 +136,7 @@ CentOS
 Changelog
 changelogs
 charset
+checksums
 Chemeris
 cheprasov
 ciphersuites
@@ -133,6 +150,7 @@ cluster-config-file
 [Cc]md
 cmsgpack
 Cn
+codec
 codename
 codenamed
 Collina's
@@ -154,6 +172,7 @@ Craigslist
 CRC
 CRC-16
 CRC16
+CRC32C
 CRC64
 CRDTs
 CRLF-terminated
@@ -180,6 +199,7 @@ Deauthenticate
 deauthenticate
 deauthenticated
 Deauthenticates
+decrypted
 deduplicated
 deduplication
 Defrag
@@ -190,6 +210,7 @@ defragmentable
 defragmentation
 defragmented
 del
+deletable
 Deno
 deny-oom
 deserialize
@@ -253,6 +274,7 @@ executables
 expiries
 explainer
 explainers
+ext4
 facto
 factorializing
 Failover
@@ -295,6 +317,7 @@ Fsyncing
 fsyncing
 fsyncs
 func
+fuzzer
 Garantia
 Gbit
 gdb
@@ -369,6 +392,7 @@ incrby_get_mget
 indexable
 Infiniband
 ing
+inode
 init
 int_vals
 internals-eventlib
@@ -377,6 +401,7 @@ internals-sds
 internals-vm
 intsets
 invalidations
+io_uring
 iojob
 IOPs
 iostat
@@ -431,8 +456,10 @@ keytool
 Kleppman's
 Kleppmann
 knockknock
+Kubernetes
 kqueue
 L3
+largeobj
 last-failover-wins
 lastkey
 lastVoteEpoch
@@ -453,6 +480,7 @@ lenptr
 Levelgraph
 lexicographically
 libc
+libfabric
 LibLZF
 libssl-dev
 libvalkey
@@ -461,6 +489,7 @@ licensor's
 linenoise
 linkTitle
 Linode
+[Ll]ibre[Ss][Ss][Ll]('s)?
 listpacks
 little-endian
 Liveness
@@ -498,6 +527,7 @@ Lua-to-Valkey
 Lua's
 lubs
 Lucraft
+LZ4
 M1
 MacBook
 [mM]acOS
@@ -535,6 +565,7 @@ mutex
 my-valkey-bundle
 mylist
 mymaster
+myprimary
 mystream
 myuser
 myvalkey
@@ -575,6 +606,7 @@ num-items
 numactl
 numkeys
 numreq
+NVMe
 nx
 observability
 octothorpe
@@ -585,8 +617,7 @@ oldval
 oneof
 onwards
 OpenBSD
-OpenSSL
-openssl
+[Oo]pen[Ss][Ss][Ll]('s)?
 OpenRedis
 Opteron
 optionals
@@ -625,6 +656,7 @@ pmessage
 Pool2
 POP3
 ppa:redislabs
+pre-allocated
 pre-built
 pre-conditions
 pre-configured
@@ -684,6 +716,7 @@ RDB-saving
 rdd
 rdd-1
 rdd-2
+RDMA-capable
 reacquisition
 react-redlock
 readibility
@@ -736,6 +769,7 @@ rescanned
 reseek
 resends
 resetpass
+resetroles
 Reshard
 reshard
 resharded
@@ -746,7 +780,7 @@ RESP[0-9].*
 Resque
 resque
 resync
-resynchronization
+resynchronization\.?
 resynchronizations
 resyncs
 RetainString
@@ -772,6 +806,7 @@ RU102
 RU202
 runid
 runlevels
+rustup
 RW
 Rx/Tx
 S[1-9]
@@ -792,6 +827,7 @@ sdiff
 sdown
 sds
 se
+security@lists\.valkey\.io
 seeked
 Selectable
 semantical
@@ -861,8 +897,12 @@ subcommand.
 subcommand's
 Subcommands
 subcommands
+subdirectories
+subdirectory
 subevent
 subevents
+subnet
+subnets
 suboptimal
 subsequence
 substring
@@ -891,6 +931,8 @@ TLS-encrypted
 tls-port
 tmp
 tmux
+tokenizer
+toolchain
 toolkits
 topologies
 tonumber
@@ -964,6 +1006,7 @@ VMware
 volatile-lru
 volatile-ttl
 vtype
+warmup
 Westmere
 wget
 wherefrom
@@ -973,6 +1016,7 @@ whos-using-redis
 WQE
 WQEs
 WSL2
+X25519
 x86
 x86-64
 xack
@@ -1022,6 +1066,7 @@ zeroed-ACLs
 Zhao
 ziplists
 zset
+Zstandard
 linux
 Devuan
 Raspbian
@@ -1059,6 +1104,7 @@ externalizer
 quiescing
 inorder
 pre-filtering
+pre-filter
 pre-allocation
 Valkey-Search's
 Chatbots
@@ -1089,6 +1135,12 @@ intra-cluster
 Merkle-tree
 matcher
 matchers
+matcher.
+quantile
+lowercased
+BM25STD
+unshared
+non-UTF-8
 damerau-levenshtein
 fred
 Backfill
@@ -1104,8 +1156,13 @@ dayofyear
 monthofyear
 timefmt
 strftime
+strftime.
 parsetime
 strptime
+strptime.
 s1
 s2
 schemas
+forkless
+Forkless
+fallbacks

@@ -3,14 +3,15 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 # Version info
-VERSION ?= 9.1.0
-DATE ?= 2026-05-19
+VERSION ?= 9.2.0
+DATE ?= 2026-11-19
 
 # Path to the code repo.
 VALKEY_ROOT ?= ../valkey
 VALKEY_BLOOM_ROOT ?= ../valkey-bloom
 VALKEY_JSON_ROOT ?= ../valkey-json
 VALKEY_SEARCH_ROOT ?= ../valkey-search
+VALKEY_LARGE_OBJECT_ROOT ?= ../valkey-large-object
 
 # Where to install man pages
 INSTALL_MAN_DIR ?= /usr/local/share/man
@@ -45,6 +46,10 @@ ifeq ("$(wildcard $(VALKEY_SEARCH_ROOT))","")
     $(info Valkey Search variable pointed to nothing, skipping valkey-search commands)
 endif
 
+ifeq ("$(wildcard $(VALKEY_LARGE_OBJECT_ROOT))","")
+    $(info Valkey Large Object variable pointed to nothing, skipping valkey-large-object commands)
+endif
+
 ifeq ("$(shell which pandoc)","")
     $(error Please install pandoc)
 endif
@@ -73,10 +78,12 @@ commands_json_files = $(wildcard $(VALKEY_ROOT)/src/commands/*.json)
 bloom_commands_json_files = $(wildcard $(VALKEY_BLOOM_ROOT)/src/commands/*.json)
 valkey_json_commands_json_files = $(wildcard $(VALKEY_JSON_ROOT)/src/commands/*.json)
 valkey_search_commands_json_files = $(wildcard $(VALKEY_SEARCH_ROOT)/src/commands/*.json)
+valkey_large_object_commands_json_files = $(wildcard $(VALKEY_LARGE_OBJECT_ROOT)/src/commands/*.json)
 existing_commands = $(commands_json_files:$(VALKEY_ROOT)/src/commands/%.json=commands/%.md) \
                     $(bloom_commands_json_files:$(VALKEY_BLOOM_ROOT)/src/commands/%.json=commands/%.md) \
                     $(valkey_json_commands_json_files:$(VALKEY_JSON_ROOT)/src/commands/%.json=commands/%.md) \
-                    $(valkey_search_commands_json_files:$(VALKEY_SEARCH_ROOT)/src/commands/%.json=commands/%.md)
+                    $(valkey_search_commands_json_files:$(VALKEY_SEARCH_ROOT)/src/commands/%.json=commands/%.md) \
+                    $(valkey_large_object_commands_json_files:$(VALKEY_LARGE_OBJECT_ROOT)/src/commands/%.json=commands/%.md)
 
 topics   = $(wildcard topics/*)
 commands = $(filter $(existing_commands),$(documented_commands))
@@ -91,7 +98,8 @@ json_for_documented_commands = \
     $(patsubst commands/%.md,$(VALKEY_ROOT)/src/commands/%.json,$(filter $(commands_json_files:$(VALKEY_ROOT)/src/commands/%.json=commands/%.md),$(commands))) \
     $(patsubst commands/%.md,$(VALKEY_BLOOM_ROOT)/src/commands/%.json,$(filter $(bloom_commands_json_files:$(VALKEY_BLOOM_ROOT)/src/commands/%.json=commands/%.md),$(commands))) \
     $(patsubst commands/%.md,$(VALKEY_JSON_ROOT)/src/commands/%.json,$(filter $(valkey_json_commands_json_files:$(VALKEY_JSON_ROOT)/src/commands/%.json=commands/%.md),$(commands)))\
-    $(patsubst commands/%.md,$(VALKEY_SEARCH_ROOT)/src/commands/%.json,$(filter $(valkey_search_commands_json_files:$(VALKEY_SEARCH_ROOT)/src/commands/%.json=commands/%.md),$(commands)))
+    $(patsubst commands/%.md,$(VALKEY_SEARCH_ROOT)/src/commands/%.json,$(filter $(valkey_search_commands_json_files:$(VALKEY_SEARCH_ROOT)/src/commands/%.json=commands/%.md),$(commands))) \
+    $(patsubst commands/%.md,$(VALKEY_LARGE_OBJECT_ROOT)/src/commands/%.json,$(filter $(valkey_large_object_commands_json_files:$(VALKEY_LARGE_OBJECT_ROOT)/src/commands/%.json=commands/%.md),$(commands)))
 
 $(BUILD_DIR)/.commands-per-group.json: $(VALKEY_ROOT)/src/commands/. utils/build-command-groups.py | $(BUILD_DIR)
 	utils/build-command-groups.py $(json_for_documented_commands) > $@~~
@@ -175,7 +183,7 @@ programs = $(progs:valkey-%=topics/%.md)
 configs = topics/valkey.conf.md
 
 # Define the base directories where valkey commands can come from
-VALKEY_ROOTS := $(VALKEY_ROOT) $(VALKEY_BLOOM_ROOT) $(VALKEY_SEARCH_ROOT)
+VALKEY_ROOTS := $(VALKEY_ROOT) $(VALKEY_BLOOM_ROOT) $(VALKEY_SEARCH_ROOT) $(VALKEY_LARGE_OBJECT_ROOT)
 
 man1_src = $(filter $(programs),$(topics_md))
 man3_src = $(commands)
@@ -205,7 +213,7 @@ $(MAN_DIR)/man1/valkey-%.1.gz: topics/%.md $(man_scripts)
 	 --version $(VERSION) --date $(DATE) \$< \
 	 | utils/links-to-man.py - | $(to_man) > $@
 $(MAN_DIR)/man3/%.3valkey.gz: commands/%.md $(BUILD_DIR)/.commands-per-group.json $(man_scripts)
-	$(eval VALKEY_ROOTS := $(VALKEY_ROOT) $(VALKEY_JSON_ROOT) $(VALKEY_BLOOM_ROOT) $(VALKEY_SEARCH_ROOT))
+	$(eval VALKEY_ROOTS := $(VALKEY_ROOT) $(VALKEY_JSON_ROOT) $(VALKEY_BLOOM_ROOT) $(VALKEY_SEARCH_ROOT) $(VALKEY_LARGE_OBJECT_ROOT))
 	$(eval FINAL_ROOT := $(firstword $(foreach root,$(VALKEY_ROOTS),$(if $(wildcard $(root)/src/commands/$*.json),$(root)))))
 	$(if $(FINAL_ROOT),,$(eval FINAL_ROOT := $(lastword $(VALKEY_ROOTS))))
 		utils/preprocess-markdown.py --man --page-type command \
@@ -268,3 +276,23 @@ distclean:
 install: install-man
 
 uninstall: uninstall-man
+
+# ---- Modules API Reference ----
+
+.PHONY: generate-modules-api-ref verify-modules-api-ref
+
+generate-modules-api-ref:
+	@git -C $(VALKEY_ROOT) tag -d 8.0.8 2>/dev/null || true
+	ruby $(VALKEY_ROOT)/utils/generate-module-api-doc.rb > topics/modules-api-ref.md
+
+verify-modules-api-ref:
+	@git -C $(VALKEY_ROOT) tag -d 8.0.8 2>/dev/null || true
+	@ruby $(VALKEY_ROOT)/utils/generate-module-api-doc.rb > topics/modules-api-ref.md.tmp
+	@if ! cmp -s topics/modules-api-ref.md topics/modules-api-ref.md.tmp; then \
+		echo "ERROR: topics/modules-api-ref.md does not match generated output from $(VALKEY_ROOT)/src/module.c"; \
+		diff -u topics/modules-api-ref.md topics/modules-api-ref.md.tmp; \
+		rm -f topics/modules-api-ref.md.tmp; \
+		exit 1; \
+	fi
+	@rm -f topics/modules-api-ref.md.tmp
+	@echo "topics/modules-api-ref.md matches $(VALKEY_ROOT)/src/module.c"

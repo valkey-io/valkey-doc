@@ -11,6 +11,13 @@ By default, this option is set to `5`. To sample all of the elements, use
 `SAMPLES 0`. The `SAMPLES` option has no effect on strings, whose size is
 always measured exactly.
 
+## Reply
+
+One of the following:
+
+* Integer: the memory usage in bytes.
+* Null: if the key does not exist.
+
 ## Examples
 
 With Valkey v7.2.4 64-bit and **jemalloc**, the empty string measures as follows:

@@ -82,10 +82,10 @@ that is a self-documented example configuration file you can use to
 configure Sentinel, however a typical minimal configuration file looks like the
 following:
 
-    sentinel monitor mymaster 127.0.0.1 6379 2
-    sentinel down-after-milliseconds mymaster 60000
-    sentinel failover-timeout mymaster 180000
-    sentinel parallel-syncs mymaster 1
+    sentinel monitor myprimary 127.0.0.1 6379 2
+    sentinel down-after-milliseconds myprimary 60000
+    sentinel failover-timeout myprimary 180000
+    sentinel parallel-syncs myprimary 1
 
     sentinel monitor resque 192.168.1.3 6380 4
     sentinel down-after-milliseconds resque 10000
@@ -102,7 +102,7 @@ and every time a new Sentinel is discovered.
 
 The example configuration above basically monitors two sets of Valkey
 instances, each composed of a primary and an undefined number of replicas.
-One set of instances is called `mymaster`, and the other `resque`.
+One set of instances is called `myprimary`, and the other `resque`.
 
 The meaning of the arguments of `sentinel monitor` statements is the following:
 
@@ -111,7 +111,7 @@ The meaning of the arguments of `sentinel monitor` statements is the following:
 For the sake of clarity, let's check line by line what the configuration
 options mean:
 
-The first line is used to tell Valkey to monitor a primary called *mymaster*,
+The first line is used to tell Valkey to monitor a primary called *myprimary*,
 that is at address 127.0.0.1 and port 6379, with a quorum of 2. Everything
 is pretty obvious but the **quorum** argument:
 
@@ -440,23 +440,23 @@ on your personal computer.
 The three Sentinel configuration files should look like the following:
 
     port 5000
-    sentinel monitor mymaster 127.0.0.1 6379 2
-    sentinel down-after-milliseconds mymaster 5000
-    sentinel failover-timeout mymaster 60000
-    sentinel parallel-syncs mymaster 1
+    sentinel monitor myprimary 127.0.0.1 6379 2
+    sentinel down-after-milliseconds myprimary 5000
+    sentinel failover-timeout myprimary 60000
+    sentinel parallel-syncs myprimary 1
 
 The other two configuration files will be identical but using 5001 and 5002
 as port numbers.
 
 A few things to note about the above configuration:
 
-* The primary set is called `mymaster`. It identifies the primary and its replicas. Since each *primary set* has a different name, Sentinel can monitor different sets of primaries and replicas at the same time.
+* The primary set is called `myprimary`. It identifies the primary and its replicas. Since each *primary set* has a different name, Sentinel can monitor different sets of primaries and replicas at the same time.
 * The quorum was set to the value of 2 (last argument of `sentinel monitor` configuration directive).
 * The `down-after-milliseconds` value is 5000 milliseconds, that is 5 seconds, so primaries will be detected as failing as soon as we don't receive any reply from our pings within this amount of time.
 
 Once you start the three Sentinels, you'll see a few messages they log, like:
 
-    +monitor master mymaster 127.0.0.1 6379 quorum 2
+    +monitor master myprimary 127.0.0.1 6379 quorum 2
 
 This is a Sentinel event, and you can receive this kind of events via Pub/Sub
 if you `SUBSCRIBE` to the event name as specified later in [_Pubsub Messages_ section](#pubsub-messages).
@@ -471,9 +471,9 @@ The most obvious thing to do with Sentinel to get started, is check if the
 primary it is monitoring is doing well:
 
     $ valkey-cli -p 5000
-    127.0.0.1:5000> sentinel master mymaster
+    127.0.0.1:5000> sentinel primary myprimary
      1) "name"
-     2) "mymaster"
+     2) "myprimary"
      3) "ip"
      4) "127.0.0.1"
      5) "port"
@@ -523,8 +523,8 @@ a few that are of particular interest for us:
 In order to explore more about this instance, you may want to try the following
 two commands:
 
-    SENTINEL replicas mymaster
-    SENTINEL sentinels mymaster
+    SENTINEL replicas myprimary
+    SENTINEL sentinels myprimary
 
 The first will provide similar information about the replicas connected to the
 primary, and the second about the other Sentinels.
@@ -538,7 +538,7 @@ possible failovers or reconfigurations, clients have no idea about who is
 the currently active primary for a given set of instances, so Sentinel exports
 an API to ask this question:
 
-    127.0.0.1:5000> SENTINEL get-master-addr-by-name mymaster
+    127.0.0.1:5000> SENTINEL get-primary-addr-by-name myprimary
     1) "127.0.0.1"
     2) "6379"
 
@@ -560,10 +560,10 @@ If you check the Sentinel logs, you should be able to see a lot of action:
 3. Sentinels vote a Sentinel that will start the first failover attempt.
 4. The failover happens.
 
-If you ask again what is the current primary address for `mymaster`, eventually
+If you ask again what is the current primary address for `myprimary`, eventually
 we should get a different reply this time:
 
-    127.0.0.1:5000> SENTINEL get-master-addr-by-name mymaster
+    127.0.0.1:5000> SENTINEL get-primary-addr-by-name myprimary
     1) "127.0.0.1"
     2) "6380"
 
@@ -598,20 +598,22 @@ The `SENTINEL` command is the main API for Sentinel. The following is the list o
 * **SENTINEL FLUSHCONFIG** Force Sentinel to rewrite its configuration on disk, including the current Sentinel state. Normally Sentinel rewrites the configuration every time something changes in its state (in the context of the subset of the state which is persisted on disk across restart). However sometimes it is possible that the configuration file is lost because of operation errors, disk failures, package upgrade scripts or configuration managers. In those cases a way to force Sentinel to rewrite the configuration file is handy. This command works even if the previous configuration file is completely missing.
 * **SENTINEL FAILOVER `<primary name>` [COORDINATED]** Force a failover as if the primary was not reachable, and without asking for agreement to other Sentinels (however a new version of the configuration will be published so that the other Sentinels will update their configurations).\
 In Valkey 9.0 and later, this command accepts a `COORDINATED` option. When used, Sentinel attempts to be elected as failover leader and will trigger a coordinated failover between the primary and one of its replicas.
-* **SENTINEL GET-MASTER-ADDR-BY-NAME `<primary name>`** Return the ip and port number of the primary with that name. If a failover is in progress or terminated successfully for this primary it returns the address and port of the promoted replica.
+* **SENTINEL GET-PRIMARY-ADDR-BY-NAME `<primary name>`** (`>= 8.0`) Return the ip and port number of the primary with that name. If a failover is in progress or terminated successfully for this primary it returns the address and port of the promoted replica.
 * **SENTINEL INFO-CACHE** Return cached `INFO` output from primaries and replicas.
-* **SENTINEL IS-MASTER-DOWN-BY-ADDR <ip> <port> <current-epoch> <runid>** Check if the primary specified by ip:port is down from current Sentinel's point of view. This command is mostly for internal use.
-* **SENTINEL MASTER `<primary name>`** Show the state and info of the specified primary.
-* **SENTINEL MASTERS** Show a list of monitored primaries and their state.
+* **SENTINEL IS-PRIMARY-DOWN-BY-ADDR <ip> <port> <current-epoch> <runid>** (`>= 8.0`) Check if the primary specified by ip:port is down from current Sentinel's point of view. This command is mostly for internal use.
 * **SENTINEL MONITOR** Start Sentinel's monitoring. Refer to the [_Reconfiguring Sentinel at Runtime_ section](#reconfiguring-sentinel-at-runtime) for more information.
 * **SENTINEL MYID** (`>= 6.2`) Return the ID of the Sentinel instance.
 * **SENTINEL PENDING-SCRIPTS** This command returns information about pending scripts.
+* **SENTINEL PRIMARIES** (`>= 8.0`) Show a list of monitored primaries and their state.
+* **SENTINEL PRIMARY `<primary name>`** (`>= 8.0`) Show the state and info of the specified primary.
 * **SENTINEL REMOVE** Stop Sentinel's monitoring. Refer to the [_Reconfiguring Sentinel at Runtime_ section](#reconfiguring-sentinel-at-runtime) for more information.
 * **SENTINEL REPLICAS `<primary name>`** Show a list of replicas for this primary, and their state.
 * **SENTINEL SENTINELS `<primary name>`** Show a list of sentinel instances for this primary, and their state.
 * **SENTINEL SET** Set Sentinel's monitoring configuration. Refer to the [_Reconfiguring Sentinel at Runtime_ section](#reconfiguring-sentinel-at-runtime) for more information.
 * **SENTINEL SIMULATE-FAILURE (crash-after-election|crash-after-promotion|help)** This command simulates different Sentinel crash scenarios.
 * **SENTINEL RESET `<pattern>`** This command will reset all the primaries with matching name. The pattern argument is a glob-style pattern. The reset process clears any previous state in a primary (including a failover in progress), and removes every replica and sentinel already discovered and associated with the primary.
+
+The deprecated subcommands `SENTINEL MASTER`, `SENTINEL MASTERS`, `SENTINEL GET-MASTER-ADDR-BY-NAME`, and `SENTINEL IS-MASTER-DOWN-BY-ADDR` are still accepted, including in Valkey 8.0 and later. Because they work with every Sentinel version, a client that also needs to support versions older than 8.0 can keep using them instead of picking a command based on the server version.
 
 For connection management and administration purposes, Sentinel supports the following subset of Valkey's commands:
 
@@ -634,7 +636,7 @@ Sentinel provides an API in order to add, remove, or change the configuration of
 The following is a list of `SENTINEL` subcommands used in order to update the configuration of a Sentinel instance.
 
 * **SENTINEL MONITOR `<name>` `<ip>` `<port>` `<quorum>`** This command tells the Sentinel to start monitoring a new primary with the specified name, ip, port, and quorum. It is identical to the `sentinel monitor` configuration directive in `sentinel.conf` configuration file, with the difference that you can't use a hostname in as `ip`, but you need to provide an IPv4 or IPv6 address.
-* **SENTINEL REMOVE `<name>`** is used in order to remove the specified primary: the primary will no longer be monitored, and will totally be removed from the internal state of the Sentinel, so it will no longer listed by `SENTINEL masters` and so forth.
+* **SENTINEL REMOVE `<name>`** is used in order to remove the specified primary: the primary will no longer be monitored, and will totally be removed from the internal state of the Sentinel, so it will no longer listed by `SENTINEL primaries` and so forth.
 * **SENTINEL SET `<name>` [`<option>` `<value>` ...]** The SET command is very similar to the `CONFIG SET` command of Valkey, and is used in order to change configuration parameters of a specific primary. Multiple option / value pairs can be specified (or none at all). All the configuration parameters that can be configured via `sentinel.conf` are also configurable using the SET command.
 
 The following is an example of `SENTINEL SET` command in order to modify the `down-after-milliseconds` configuration of a primary called `objects-cache`:
@@ -645,7 +647,7 @@ As already stated, `SENTINEL SET` can be used to set all the configuration param
 
     SENTINEL SET objects-cache-master quorum 5
 
-Note that there is no equivalent GET command since `SENTINEL MASTER` provides all the configuration parameters in a simple to parse format (as a field/value pairs array).
+Note that there is no equivalent GET command since `SENTINEL PRIMARY` provides all the configuration parameters in a simple to parse format (as a field/value pairs array).
 
 Sentinel also allows getting and setting global configuration parameters which were only supported in the configuration file prior to that.
 
@@ -690,7 +692,7 @@ in the chance failures should happen in the process of adding new Sentinels.
 This can be easily achieved by adding every new Sentinel with a 30 seconds delay, and during absence of network partitions.
 
 At the end of the process it is possible to use the command
-`SENTINEL MASTER <primary name>` in order to check if all the Sentinels agree about
+`SENTINEL PRIMARY <primary name>` in order to check if all the Sentinels agree about
 the total number of Sentinels monitoring the primary.
 
 Removing a Sentinel is a bit more complex: **Sentinels never forget already seen
@@ -701,7 +703,7 @@ the following steps should be performed in absence of network partitions:
 
 1. Stop the Sentinel process of the Sentinel you want to remove.
 2. Send a `SENTINEL RESET *` command to all the other Sentinel instances (instead of `*` you can use the exact primary name if you want to reset just a single primary). One after the other, waiting at least 30 seconds between instances.
-3. Check that all the Sentinels agree about the number of Sentinels currently active, by inspecting the output of `SENTINEL MASTER <primary name>` of every Sentinel.
+3. Check that all the Sentinels agree about the number of Sentinels currently active, by inspecting the output of `SENTINEL PRIMARY <primary name>` of every Sentinel.
 
 ### Removing the old primary or unreachable replicas
 
@@ -872,9 +874,13 @@ The default user is used by Sentinel to connect to other instances. You can prov
 
 Where `<username>` and `<password>` are the Sentinel's superuser and password, respectively (e.g. `admin` and `admin-password` in the example above).
 
+If you restrict this user's permissions, make sure it can run `SENTINEL IS-MASTER-DOWN-BY-ADDR`. Sentinels still send this request to each other under the deprecated name, so allowing only `SENTINEL IS-PRIMARY-DOWN-BY-ADDR` stops them from agreeing that a primary is down, and no failover happens.
+
 Lastly, for authenticating incoming client connections, you can create a Sentinel restricted user profile such as the following:
 
-    127.0.0.1:5000> ACL SETUSER sentinel-user ON >user-password -@all +auth +client|getname +client|id +client|setname +command +hello +ping +role +sentinel|get-master-addr-by-name +sentinel|master +sentinel|myid +sentinel|replicas +sentinel|sentinels
+    127.0.0.1:5000> ACL SETUSER sentinel-user ON >user-password -@all +auth +client|getname +client|id +client|setname +command +hello +ping +role +sentinel|get-primary-addr-by-name +sentinel|primary +sentinel|get-master-addr-by-name +sentinel|master +sentinel|myid +sentinel|replicas +sentinel|sentinels
+
+ACL rules treat the deprecated subcommands as separate subcommands, so allowing `SENTINEL PRIMARY` does not allow `SENTINEL MASTER`. The example allows both names because some client libraries still send the deprecated ones.
 
 Refer to the documentation of your Sentinel client of choice for further information.
 
@@ -912,7 +918,7 @@ local to a given Sentinel instance. Another is called *Objectively Down*
 condition (ODOWN) and is reached when enough Sentinels (at least the
 number configured as the `quorum` parameter of the monitored primary) have
 an SDOWN condition, and get feedback from other Sentinels using
-the `SENTINEL is-master-down-by-addr` command.
+the `SENTINEL IS-PRIMARY-DOWN-BY-ADDR` command. (Sentinel itself still sends this request to other Sentinels under the deprecated name, `IS-MASTER-DOWN-BY-ADDR`.)
 
 From the point of view of a Sentinel an SDOWN condition is reached when it
 does not receive a valid reply to PING requests for the number of seconds
@@ -1105,7 +1111,7 @@ Configurations are broadcast in the `__sentinel__:hello` Pub/Sub channel.
 Because every configuration has a different version number, the greater version
 always wins over smaller versions.
 
-So for example the configuration for the primary `mymaster` start with all the
+So for example the configuration for the primary `myprimary` start with all the
 Sentinels believing the primary is at 192.168.1.50:6379. This configuration
 has version 1. After some time a Sentinel is authorized to failover with version 2. If the failover is successful, it will start to broadcast a new configuration, let's say 192.168.1.50:9000, with version 2. All the other instances will see this configuration and will update their configuration accordingly, since the new configuration has a greater version.
 
@@ -1215,7 +1221,7 @@ is negative or unexpectedly big (2 seconds or more) the TILT mode is entered
 When in TILT mode the Sentinel will continue to monitor everything, but:
 
 * It stops acting at all.
-* It starts to reply negatively to `SENTINEL is-master-down-by-addr` requests as the ability to detect a failure is no longer trusted.
+* It starts to reply negatively to `SENTINEL IS-PRIMARY-DOWN-BY-ADDR` requests as the ability to detect a failure is no longer trusted.
 
 If everything appears to be normal for 30 seconds, the TILT mode is exited.
  
@@ -1232,7 +1238,7 @@ In the Sentinel TILT mode, if we send the INFO command, we could get the followi
     sentinel_running_scripts:0
     sentinel_scripts_queue_length:0
     sentinel_simulate_failure_flags:0
-    master0:name=mymaster,status=ok,address=127.0.0.1:6379,slaves=0,sentinels=1
+    master0:name=myprimary,status=ok,address=127.0.0.1:6379,slaves=0,sentinels=1
 
 The field "sentinel_tilt_since_seconds" indicates how many seconds the Sentinel already is in the TILT mode.
 If it is not in TILT mode, the value will be -1.

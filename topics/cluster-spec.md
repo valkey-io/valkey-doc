@@ -718,6 +718,12 @@ the previous sections.
 
 The readonly state of the connection can be cleared using the `READWRITE` command.
 
+Commands sent with no key arguments, such as `SCAN`, `DBSIZE` or `FLUSHDB`,
+are not tied to a hash slot, so a replica never answers them with `-MOVED`.
+Since Valkey 9.2, if the client uses [`CLIENT CAPA redirect`](../commands/client-capa.md)
+and is not in readonly mode, the replica answers read and write commands of this kind
+with `-REDIRECT primary-ip:port`, pointing to its own primary.
+
 ## Fault Tolerance
 
 ### Heartbeat and gossip messages
@@ -866,6 +872,22 @@ A replica starts an election when the following conditions are met:
 * The replica's primary is in `FAIL` state.
 * The primary was serving a non-zero number of slots.
 * The replica replication link was disconnected from the primary for no longer than a given amount of time, in order to ensure the promoted replica's data is reasonably fresh. This time is user configurable.
+
+A replica can also be prevented from starting an automatic election by the `cluster-replica-no-failover` configuration.
+It accepts the following values:
+
+* `no` (default): the replica can take part in automatic failovers.
+* `yes`: the replica never performs an automatic failover.
+* `if-empty`: the replica doesn't perform an automatic failover while its replication offset is 0, meaning it has never received any data from its primary.
+  This protects against promoting a replica that has not completed its initial synchronization, for example a newly added replica,
+  which would result in the loss of all the data of the shard.
+  As soon as the replica has completed an initial synchronization with its primary, it can take part in automatic failovers.
+
+The `if-empty` value is available since Valkey 9.2. It trades availability for data safety:
+if the only remaining replica of a shard is empty, no automatic failover happens and the shard stays unavailable until the primary
+returns or the operator intervenes.
+A replica that has completed a full synchronization with an empty primary has a non-zero replication offset, so it is not considered empty.
+This setting only affects automatic failovers. A manual failover requested by the operator, for example using `CLUSTER FAILOVER`, is still allowed.
 
 In order to be elected, the first step for a replica is to increment its `currentEpoch` counter, and request votes from primary instances.
 

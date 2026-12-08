@@ -43,6 +43,15 @@ For more information, see:
 * [Overview of Hashes](hashes.md)
 * [Hashes command reference](../commands/#hash)
 
+## Path Hashes
+
+[Path Hashes](path-hashes.md) store a map of field-value pairs at each path under a single key.
+They support exact-path lookups, ancestor prefix matching, and operations on paths that share a byte prefix.
+For more information, see:
+
+* [Overview of Path Hashes](path-hashes.md)
+* [Path Hash command reference](../commands/#pathhash)
+
 ## Sorted sets
 
 [Sorted Sets](sorted-sets.md) are collections of unique strings that maintain order by each string's associated score.
@@ -102,6 +111,17 @@ For more information, see:
 * [Overview of Bloom Filters](bloomfilters.md)
 * [Bloom filter command reference](../commands/#bloom)
 * [Valkey-bloom module on GitHub](https://github.com/valkey-io/valkey-bloom/)
+
+## Large Object
+
+[Large objects](large-object.md) are large binary values, such as machine learning KV cache blocks, tensors, and embeddings, stored in DRAM or in tiered DRAM and NVMe storage, with optional RDMA transfer to and from client memory.
+
+The large object data type / command support is provided by the `valkey-large-object` module, which is at version 0.x.
+For more information, see:
+
+* [Overview of Large Objects](large-object.md)
+* [Large object command reference](../commands/#large-object)
+* [Valkey-large-object module on GitHub](https://github.com/valkey-io/valkey-large-object/)
 
 ## Extensions
 
