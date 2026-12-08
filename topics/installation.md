@@ -4,13 +4,11 @@ description: >
   Install Valkey on Linux, macOS, and Windows
 ---
 
-In this installation guide you will learn how to install, run, and experiment with the Valkey server.
-
-**Note:** For administrative tips after the installation is complete, see [Valkey Administration](admin.md).
+This page shows how to install Valkey, run it, and connect to it. For advice on running Valkey in production, see [Valkey Administration](admin.md).
 
 ## Install Valkey
 
-You can install Valkey using multiple methods; choose the method that fits your needs from the options below:
+Choose one of the following methods. If you're trying Valkey for the first time, use your Linux package manager (also on Windows with WSL), Homebrew on macOS, or Docker.
 
 - [Install Valkey from source](#install-valkey-from-source)
 - [Install Valkey using Docker](#install-valkey-using-docker)
@@ -34,13 +32,19 @@ docker run --name valkey -p 127.0.0.1:6379:6379 -d valkey/valkey
 
 **Note:** The `valkey/valkey` image turns off protected mode and sets no password. Publishing the port on all interfaces (`-p 6379:6379`) makes the instance reachable from other machines without authentication. Set up authentication first; see [Securing Valkey](#securing-valkey).
 
+The image stores its data in `/data`. To keep your data when you remove or replace the container, use this command instead of the one above. It mounts a named volume at `/data`:
+
+```bash
+docker run --name valkey -p 127.0.0.1:6379:6379 -v valkey-data:/data -d valkey/valkey
+```
+
 To use `valkey-cli` without installing it on the host, run it inside the container:
 
 ```bash
 docker exec -it valkey valkey-cli
 ```
 
-You can find more information on images and the configuration options, together with tags, on [Valkey's Docker Hub](https://hub.docker.com/r/valkey/valkey).
+[Valkey's Docker Hub page](https://hub.docker.com/r/valkey/valkey) lists the image tags and configuration options.
 
 ### Install Valkey on macOS
 
@@ -64,17 +68,13 @@ sudo port install valkey
 
 ### Install Valkey using Linux and BSD package managers
 
-The following package managers are known to be supported, but the list is not exhaustive and is not kept constantly up to date.
+The following package managers are known to provide Valkey. The list is incomplete and may be out of date; if you find a problem, please submit a PR to update it.
 
-You can use the [pkgs.org](https://pkgs.org/download/valkey) website (linux/unix only) or [repology.org](https://repology.org/project/valkey/versions) to check which versions of Valkey are available for your distributions.
-
-**Note:** Please submit a PR to update the below list if you encounter any issues.
+You can use [pkgs.org](https://pkgs.org/download/valkey) (Linux and Unix only) or [repology.org](https://repology.org/project/valkey/versions) to check which Valkey versions your distribution provides.
 
 #### apt (Debian based)
 
-Valkey is currently available on the following Debian-based distributions: Debian/Ubuntu/Mint/Devuan/Raspbian/PureOS/Kali Linux.
-
-Install Valkey using the following apt commands:
+Valkey is available on these Debian-based distributions: Debian, Ubuntu (24.04 and later), Mint, Devuan, Raspbian, PureOS and Kali Linux.
 
 ```bash
 sudo apt update
@@ -84,7 +84,7 @@ sudo apt install valkey-server valkey-tools
 sudo apt install valkey-redis-compat
 ```
 
-**Note:** `valkey-server` also provides the name `valkey`, so `sudo apt install valkey` installs the same packages.
+`valkey-server` also provides the name `valkey`, so `sudo apt install valkey` installs the same packages.
 
 On Debian 12 (bookworm), Valkey is only available from the `bookworm-backports` repository. After [enabling backports](https://backports.debian.org/Instructions/), install it with:
 
@@ -93,8 +93,6 @@ sudo apt install -t bookworm-backports valkey-server valkey-tools
 ```
 
 #### apk (Alpine Linux/Wolfi)
-
-Install Valkey using the following apk commands:
 
 ```bash
 sudo apk update
@@ -108,8 +106,6 @@ sudo apk add valkey-compat
 
 #### yum (CentOS/RHEL/Fedora)
 
-Install Valkey using the following yum commands:
-
 ```bash
 sudo yum install valkey
 # For symlinked binaries to redis-cli and redis-server (Fedora only)
@@ -118,12 +114,9 @@ sudo yum install valkey-compat-redis
 sudo yum install valkey-doc
 ```
 
-**Note:** Some versions of CentOS and RHEL may not have Valkey in their default repositories.
-You can use the [EPEL repository](https://fedoraproject.org/wiki/EPEL) to install Valkey.
+**Note:** On RHEL 9.7 and later, RHEL 10, and compatible distributions, such as Rocky Linux, Valkey is in the default AppStream repository. If your version doesn't have Valkey in its default repositories, you can use the [EPEL repository](https://fedoraproject.org/wiki/EPEL) to install it.
 
 #### dnf (Fedora)
-
-Install Valkey using the following dnf commands:
 
 ```bash
 sudo dnf install valkey
@@ -134,8 +127,6 @@ sudo dnf install valkey-doc
 ```
 
 #### Other distributions
-
-Install Valkey using the following commands:
 
 ```bash
 # ALT Linux
@@ -158,49 +149,48 @@ cave resolve -x dev-db/valkey
 
 #### Miscellaneous
 
-Valkey is also available on [SlackBuilds](https://slackbuilds.org/repository/15.0/system/valkey/)
-and openpkg on [OpenPKG](https://openpkg.com/).
+Valkey is also available from [SlackBuilds](https://slackbuilds.org/repository/15.0/system/valkey/)
+and [OpenPKG](https://openpkg.com/).
 
 ### Install Valkey on Windows
 
-Valkey is not officially supported on Windows. However, you can install Valkey
-on Windows for development using [WSL](https://learn.microsoft.com/windows/wsl/install)
-(Windows Subsystem for Linux). Once WSL is set up, follow the Linux instructions
-above for your WSL distribution's package manager (e.g. `apt` for the default
-Ubuntu distribution).
+Valkey doesn't officially support Windows, but for development you can run it
+in [WSL](https://learn.microsoft.com/windows/wsl/install) (Windows Subsystem for Linux).
+Once WSL is set up, follow the Linux instructions above for your WSL distribution's
+package manager (for example, `apt` for the default Ubuntu distribution).
 
 ## Recommended Linux settings
 
 Apply these settings on Linux hosts (including WSL) that run Valkey, whichever installation method you used. For containers, apply them on the host.
 
-* Set the Linux kernel overcommit memory setting to 1. Add `vm.overcommit_memory = 1` to `/etc/sysctl.conf`, then reboot or run `sudo sysctl vm.overcommit_memory=1` to apply it immediately. See [FAQ: Background saving fails with a fork() error on Linux?](faq.md#background-saving-fails-with-a-fork-error-on-linux) for details.
-
-* Disable Transparent Huge Pages so they don't affect Valkey memory usage and latency:
+* Set the Linux kernel overcommit memory setting to 1, so that background saves don't fail. Apply it now and keep it after a reboot:
 
   ```bash
-  echo never | sudo tee /sys/kernel/mm/transparent_hugepage/enabled
+  sudo sysctl vm.overcommit_memory=1
+  echo 'vm.overcommit_memory = 1' | sudo tee /etc/sysctl.d/99-valkey.conf
   ```
 
-  This setting resets on reboot. To make it persistent, add `transparent_hugepage=never` to the kernel boot parameters (for example, `GRUB_CMDLINE_LINUX` in `/etc/default/grub`, then run `sudo update-grub`). See [Latency Diagnosis - Latency induced by transparent huge pages](latency.md#latency-induced-by-transparent-huge-pages) for additional context.
+  Use a file in `/etc/sysctl.d/` rather than `/etc/sysctl.conf`, which some distributions, such as Debian 13, no longer read. See [FAQ: Background saving fails with a fork() error on Linux?](faq.md#background-saving-fails-with-a-fork-error-on-linux) for details.
+
+* Transparent Huge Pages (THP) can increase Valkey's memory usage and latency. Valkey turns THP off for its own process by default (the `disable-thp` option), so you don't need to change the system-wide setting. If Valkey can't do this, it logs a warning at startup; in that case, see [Latency Diagnosis - Latency induced by transparent huge pages](latency.md#latency-induced-by-transparent-huge-pages).
 
 ## Test if you can connect to Valkey by using the CLI
 
-External programs talk to Valkey using a TCP socket and a Valkey specific protocol. This protocol is implemented in the Valkey client libraries for the different programming languages. Valkey also provides a command line utility called [valkey-cli](cli.md) that you can use to send commands to Valkey.
+Programs talk to Valkey over a TCP socket using a Valkey-specific protocol, which the client libraries for each programming language implement. Valkey also includes a command-line tool, [valkey-cli](cli.md), that sends commands to Valkey.
 
-**Note:** If you're not yet running Valkey as a system service, you can run Valkey in the foreground using `valkey-server` and stop it by pressing `Ctrl-C`.
+If you installed Valkey with a Linux package manager, it may already be running as a service; see [Manage the Valkey service](#manage-the-valkey-service). Otherwise, you can run Valkey in the foreground in a separate terminal using `valkey-server` and stop it by pressing `Ctrl-C`. Without a configuration file, it listens on all network interfaces and saves its data in the current directory, so use this only for a quick test.
 
-To check if Valkey is working properly using the command-line interface, run:
+To check that Valkey is running, use:
 
 ```bash
-$ valkey-cli ping
-PONG
+valkey-cli ping
 ```
 
-The command is sent to the Valkey instance running on localhost port 6379. To connect to a different host or port, see the [valkey-cli documentation](cli.md).
+Valkey replies with `PONG`. By default, `valkey-cli` connects to the Valkey instance on localhost port 6379. To connect to a different host or port, see the [valkey-cli documentation](cli.md).
 
-You can run `valkey-cli` without arguments which prompts the program to enter interactive mode. For example:
+Run `valkey-cli` without arguments to start it in interactive mode:
 
-```bash
+```
 $ valkey-cli
 127.0.0.1:6379> ping
 PONG
@@ -208,49 +198,63 @@ PONG
 
 ## Securing Valkey
 
-By default Valkey binds to **all the interfaces** and has no authentication at all. Do not expose Valkey to the internet without proper security in place. Follow these steps to make Valkey more secure:
+By default Valkey has no authentication. The `valkey.conf` file shipped with Valkey and with the distribution packages listens only on the loopback interface, and protected mode refuses connections from other hosts while no password is set. However, if you start Valkey without a configuration file, it listens on all interfaces, and some setups, such as the official Docker image, turn protected mode off. Don't expose Valkey to the internet without securing it first:
 
 1. Make sure the port Valkey uses to listen for connections (by default 6379 and additionally 16379 if you run Valkey in cluster mode, plus 26379 for Sentinel) is firewalled, so that it is not possible to contact Valkey from the outside world.
-2. Use a configuration file where the `bind` directive is set in order to guarantee that Valkey listens on only the network interfaces you are using. For example, only the loopback interface (127.0.0.1) if you are accessing Valkey locally from the same computer.
-3. Set up authentication using [Access Control List (ACL)](acl.md) or use the `requirepass` option to add an additional layer of security so that clients will be required to authenticate using the `AUTH` command.
+2. Use a configuration file where the `bind` directive is set, so that Valkey listens only on the network interfaces you use. For example, only the loopback interface (127.0.0.1) if you are accessing Valkey locally from the same computer.
+3. Set up authentication using [Access Control List (ACL)](acl.md) or the `requirepass` option, so that clients must authenticate with the `AUTH` command.
 4. Use [TLS](tls.md) to encrypt traffic between Valkey servers and Valkey clients if your environment requires encryption.
 
-Make sure you understand the above and apply **at least** a firewall layer. After the firewall is in place, try to connect with `valkey-cli` from an external host to confirm that the instance is not reachable.
+At a minimum, set up the firewall. Then try to connect with `valkey-cli` from an external host to confirm that the instance is not reachable.
 
 For more information, see [Security](security.md) and the [Quick start](quickstart.md).
 
 ## Use Valkey from your application
 
-To access Valkey from your application you need to download and install a Valkey client library for your programming language.
-
-You'll find a [full list of clients for different languages on this page](../clients/).
+To use Valkey from your application, install a Valkey client library for your programming language. See the [full list of clients](../clients/).
 
 ## Valkey persistence
 
-With the default configuration, Valkey saves a snapshot of the dataset to disk only from time to time. For example, after at least five minutes if you have at least 100 changes in your data. If Valkey stops unexpectedly, any changes made after the last snapshot are lost.
+With the default configuration, Valkey saves a snapshot of the dataset to disk only from time to time, for example after five minutes if there have been at least 100 changes. If Valkey stops unexpectedly, any changes made after the last snapshot are lost.
 
 To force a snapshot at any time, use the [`BGSAVE`](../commands/bgsave.md) command, which saves in the background, or the [SAVE](../commands/save.md) command, which blocks the server until the snapshot is complete. For stronger durability, enable append-only file (AOF) persistence.
 
-You can also save the data on disk before quitting by using the [SHUTDOWN](../commands/shutdown.md) command:
+To stop a Valkey server that you started yourself, use the [SHUTDOWN](../commands/shutdown.md) command:
 
 ```bash
-$ valkey-cli shutdown
+valkey-cli shutdown
 ```
 
-This way, Valkey saves the data on disk before quitting.
+With the default settings, which enable RDB snapshots, Valkey saves a snapshot before quitting. If you have enabled AOF, it also flushes the AOF file. If Valkey runs as a service, stop it with the service manager instead (for example, `sudo systemctl stop valkey-server`), because the service may restart Valkey after a `SHUTDOWN`.
 
-For more information on how persistence works, see [Persistence](persistence.md).
+For details, see [Persistence](persistence.md).
 
 ## Install Valkey as a system service
 
-Running Valkey from the command line is fine for development. However, for an actual application to run on a real server, it's highly recommended to install Valkey as a system service so that everything starts properly after a system restart.
-The available packages for supported Linux distributions already include the capability of starting the Valkey server as a service.
+Running Valkey from the command line is fine for development. On a server, run Valkey as a system service so that it starts again after a reboot.
+The Linux distribution packages already include a service.
 
-If you build Valkey from source and use systemd, the Valkey source includes example unit files in the `utils` directory: `systemd-valkey_server.service` and `systemd-valkey_multiple_servers@.service`.
+### Manage the Valkey service
 
-The remainder of this section explains how to set up Valkey using the SysV init script included in the Valkey source, for distributions that use SysV init, such as Devuan or Debian without systemd.
+On Linux distributions that use systemd, the packages install a service and a configuration file at `/etc/valkey/valkey.conf`. The service name depends on the distribution:
 
-**Note:** On Alpine Linux, which uses OpenRC, the `valkey` package already provides a service. Enable and start it with:
+* Debian and Ubuntu: `valkey-server`. The service starts automatically after installation.
+* Fedora, RHEL and compatible distributions: `valkey`. The service is not started after installation.
+
+Use `systemctl` with the service name for your distribution. For example, on Fedora:
+
+```bash
+# Start Valkey now and at every boot
+sudo systemctl enable --now valkey
+# Check that it's running
+systemctl status valkey
+# Stop it
+sudo systemctl stop valkey
+```
+
+After you edit `/etc/valkey/valkey.conf`, restart the service: `sudo systemctl restart valkey-server` on Debian and Ubuntu, or `sudo systemctl restart valkey` on Fedora and RHEL.
+
+On Alpine Linux, which uses OpenRC, the `valkey` package provides a service. Enable and start it with:
 
 ```bash
 sudo apk add valkey valkey-openrc
@@ -258,7 +262,15 @@ sudo rc-update add valkey default
 sudo rc-service valkey start
 ```
 
-If you have not yet run `make install` after building the Valkey source, you need to do so before continuing. By default, `make install` copies the `valkey-server` and `valkey-cli` binaries to `/usr/local/bin`.
+### Set up a service for a source build
+
+If you build Valkey from source and use systemd, the Valkey source includes example unit files in the `utils` directory: `systemd-valkey_server.service` and `systemd-valkey_multiple_servers@.service`. These examples run Valkey as `root` unless you enable the `User=` and `Group=` lines, which are commented out.
+
+The rest of this section shows how to set up Valkey with the SysV init script included in the Valkey source, for distributions that use SysV init, such as Devuan or Debian without systemd.
+
+**Note:** This init script runs Valkey as the `root` user. For production, prefer your distribution's package, which runs Valkey as an unprivileged `valkey` user. See [Security](security.md). The script's `stop` command also doesn't send a password, so if you set one, it can't stop the server.
+
+If you haven't run `sudo make install` after building Valkey, do so now. By default, `make install` copies the `valkey-server` and `valkey-cli` binaries to `/usr/local/bin`.
 
 1. Create a directory in which to store your Valkey config files and data:
 
@@ -267,10 +279,11 @@ If you have not yet run `make install` after building the Valkey source, you nee
    sudo mkdir /var/valkey
    ```
 
-2. Copy the init script that you'll find in the Valkey distribution under the **utils** directory into `/etc/init.d`. We suggest calling it with the name of the port where you are running this instance of Valkey. Make sure the resulting file has `0755` permissions:
+2. Copy the init script from the `utils` directory of the Valkey source into `/etc/init.d`. We suggest naming it after the port this instance uses. Then make it executable:
 
    ```bash
    sudo cp utils/valkey_init_script /etc/init.d/valkey_6379
+   sudo chmod 0755 /etc/init.d/valkey_6379
    ```
 
 3. Edit the init script:
@@ -279,51 +292,51 @@ If you have not yet run `make install` after building the Valkey source, you nee
    sudo vi /etc/init.d/valkey_6379
    ```
 
-   Make sure to set the `VALKEYPORT` variable to the port you are using.
-   Both the pid file path and the configuration file name depend on the port number.
+   Set the `VALKEYPORT` variable to the port you are using.
+   The pid file path and the configuration file name both depend on it.
 
-4. Copy the template configuration file you'll find in the root directory of the Valkey distribution into `/etc/valkey/` using the port number as the name, for instance:
+4. Copy the template configuration file from the root directory of the Valkey source into `/etc/valkey/`, named after the port:
 
    ```bash
    sudo cp valkey.conf /etc/valkey/6379.conf
    ```
 
-5. Create a directory inside `/var/valkey` that will work as both data and working directory for this Valkey instance:
+5. Create a directory inside `/var/valkey` to use as the data and working directory for this instance:
 
    ```bash
    sudo mkdir /var/valkey/6379
    ```
 
-6. Edit the configuration file, making sure to perform the following changes:
+6. Make these changes in the configuration file:
 
-   * Set **daemonize** to yes (by default it is set to no).
-   * Set the **pidfile** to `/var/run/valkey_6379.pid`, modifying the port as necessary.
-   * Change the **port** accordingly. In our example it is not needed as the default port is already `6379`.
-   * Set your preferred **loglevel**.
-   * Set the **logfile** to `/var/log/valkey_6379.log`.
-   * Set the **dir** to `/var/valkey/6379` (very important step!).
+   * Set `daemonize` to `yes` (the default is `no`).
+   * Set `pidfile` to `/var/run/valkey_6379.pid`, changing the port if needed.
+   * Set `port` to your port. In this example the default, `6379`, already fits.
+   * Set `loglevel` to the level you want.
+   * Set `logfile` to `/var/log/valkey_6379.log`.
+   * Set `dir` to `/var/valkey/6379`. Don't skip this one.
 
-7. Finally, add the new Valkey init script to all the default runlevels using the following command:
+7. Add the init script to the default runlevels:
 
    ```bash
    sudo update-rc.d valkey_6379 defaults
    ```
 
-You are done! Now you can try running your instance with:
+Start the instance:
 
 ```bash
 sudo /etc/init.d/valkey_6379 start
 ```
 
-Make sure that everything is working as expected:
+Then check that it works:
 
-1. Try pinging your instance within a `valkey-cli` session using the `PING` command.
-2. Do a test save with `valkey-cli save` and check that a dump file is correctly saved to `/var/valkey/6379/dump.rdb`.
-3. Check that your Valkey instance is logging to the `/var/log/valkey_6379.log` file.
-4. If it's a new machine where you can try it without problems, make sure that after a reboot everything is still working.
+1. Run `PING` in a `valkey-cli` session.
+2. Run `valkey-cli save` and check that Valkey writes a dump file to `/var/valkey/6379/dump.rdb`.
+3. Check that Valkey writes its log to `/var/log/valkey_6379.log`.
+4. If you can safely reboot the machine, check that everything still works after a reboot.
 
 ## Further configuring Valkey
 
-You can read the example [valkey.conf](https://github.com/valkey-io/valkey/blob/unstable/valkey.conf) file, which is heavily annotated to help guide you on making changes. Further details can also be found in the [configuration article on this site](valkey.conf.md) and advice for configuring and managing Valkey in production can be found in the [Administration](admin.md) topic.
+This page covers only a few of Valkey's configuration parameters. The example [valkey.conf](https://github.com/valkey-io/valkey/blob/unstable/valkey.conf) file explains each option in comments. See also the [configuration article](valkey.conf.md), and the [Administration](admin.md) topic for production advice.
 
-The above instructions don't include all of the Valkey configuration parameters. To report a problem with this page or suggest an improvement, open an issue in the [valkey-doc repository](https://github.com/valkey-io/valkey-doc/issues).
+To report a problem with this page or suggest an improvement, open an issue in the [valkey-doc repository](https://github.com/valkey-io/valkey-doc/issues).
