@@ -30,6 +30,7 @@ of the error.
 The order is determined by a combination of the client socket file descriptor
 number and order in which the kernel reports events, so the order should be 
 considered as unspecified.
+Starting with Valkey 9.2, high-priority connections are served ahead of ordinary clients, as described in [Event Loop Prioritization](#event-loop-prioritization).
 
 However, Valkey does the following two things when serving clients:
 
