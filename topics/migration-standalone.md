@@ -251,3 +251,5 @@ To migrate with a logical copy:
 
 The script copies one key at a time, so it suits datasets that copy within the downtime you can accept.
 Run it once against a test Valkey server to measure how long it takes.
+
+Next: [Verify the data, switch clients, and roll back](migration-verify.md).
