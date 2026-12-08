@@ -39,8 +39,6 @@ hex character.
 
 ## Reply
 
-The command returns:
-
 * String: pseudorandom data. By default it contains 64 hex characters, representing 256 bits of data. If `bits` was given, the output string length is the number of specified bits (rounded to the next multiple of 4) divided by 4.
 
 ## Examples
