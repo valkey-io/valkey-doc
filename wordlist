@@ -200,6 +200,7 @@ Deauthenticate
 deauthenticate
 deauthenticated
 Deauthenticates
+decrypted
 deduplicated
 deduplication
 Defrag
@@ -489,6 +490,7 @@ licensor's
 linenoise
 linkTitle
 Linode
+[Ll]ibre[Ss][Ss][Ll]('s)?
 listpacks
 little-endian
 Liveness
@@ -564,6 +566,7 @@ mutex
 my-valkey-bundle
 mylist
 mymaster
+myprimary
 mystream
 myuser
 myvalkey
@@ -615,8 +618,7 @@ oldval
 oneof
 onwards
 OpenBSD
-OpenSSL
-openssl
+[Oo]pen[Ss][Ss][Ll]('s)?
 OpenRedis
 Opteron
 optionals
@@ -900,6 +902,8 @@ subdirectories
 subdirectory
 subevent
 subevents
+subnet
+subnets
 suboptimal
 subsequence
 substring
@@ -1015,6 +1019,7 @@ whos-using-redis
 WQE
 WQEs
 WSL2
+X25519
 x86
 x86-64
 xack

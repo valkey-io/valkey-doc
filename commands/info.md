@@ -329,6 +329,8 @@ Here is the meaning of all fields in the **clients** section:
 
 *   `connected_clients`: Number of client connections (excluding connections
      from replicas)
+*   `connected_priority_clients`: Number of connected clients whose source
+     address matches `priority-subnets`. See [Reserved Connections for Priority Clients](../topics/clients.md#reserved-connections-for-priority-clients). Added in Valkey 9.2.
 *   `cluster_connections`: An approximation of the number of sockets used by the
      cluster's bus
 *   `maxclients`: The value of the `maxclients` configuration directive. This is
@@ -530,6 +532,9 @@ Here is the meaning of all fields in the **stats** section:
 *   `instantaneous_output_repl_kbps`: The network's write rate per second in KB/sec for replication purposes
 *   `rejected_connections`: Number of connections rejected because of
      `maxclients` limit
+*   `rejected_priority_connections`: Number of connections from `priority-subnets`
+     rejected because of `maxclients` limit. These are also counted in
+     `rejected_connections`. Added in Valkey 9.2.
 *   `sync_full`: The number of full resyncs with replicas
 *   `sync_partial_ok`: The number of accepted partial resync requests
 *   `sync_partial_err`: The number of denied partial resync requests
@@ -591,6 +596,9 @@ Here is the meaning of all fields in the **stats** section:
 *   `eventloop_duration_cmd_sum`: Total time spent on executing commands in microseconds
 *   `instantaneous_eventloop_cycles_per_sec`: Number of eventloop cycles per second
 *   `instantaneous_eventloop_duration_usec`: Average time spent in a single eventloop cycle in microseconds
+*   `eventloop_priority_cycles`: Total number of high-priority eventloop cycles. See [Event Loop Prioritization](../topics/clients.md#event-loop-prioritization). Added in Valkey 9.2.
+*   `eventloop_priority_duration_sum`: Total time spent processing high-priority events in microseconds. Added in Valkey 9.2.
+*   `eventloop_priority_duration_cmd_sum`: Total time spent executing commands from high-priority connections in microseconds. Added in Valkey 9.2.
 *   `acl_access_denied_auth`: Number of authentication failures
 *   `acl_access_denied_cmd`: Number of commands rejected because of access denied to the command
 *   `acl_access_denied_key`: Number of commands rejected because of access denied to a key
@@ -769,6 +777,8 @@ It won't be included when `INFO` or `INFO ALL` are called, and it is returned on
 *   `eventloop_duration_cron_sum`: Total time consumption of cron in microseconds (including serverCron and beforeSleep, but excluding IO and AOF flushing)
 *   `eventloop_duration_max`: The maximal time spent in a single eventloop cycle in microseconds
 *   `eventloop_cmd_per_cycle_max`: The maximal number of commands processed in a single eventloop cycle
+*   `eventloop_priority_duration_max`: The maximal time spent in a single high-priority eventloop cycle in microseconds. Added in Valkey 9.2.
+*   `eventloop_priority_cmd_per_cycle_max`: The maximal number of commands from high-priority connections processed in a single high-priority eventloop cycle. Added in Valkey 9.2.
 *   `repl_throttle_more_events`: Number of times the replication throttle rate was decreased.
 *   `repl_throttle_less_events`: Number of times the replication throttle rate was increased.
 *   `repl_throttle_current_clients`: Number of clients currently queued by the replication throttler.
@@ -782,4 +792,4 @@ It won't be included when `INFO` or `INFO ALL` are called, and it is returned on
 
 **A note about the word slave used in this man page**: If not for backward compatibility, the Valkey project no longer uses the words "master" and "slave". Unfortunately in the given commands these words are part of the protocol, so we'll be able to remove such occurrences only when this API will be naturally deprecated.
 
-**Modules generated sections**: Starting with Valkey 6, modules can inject their info into the `INFO` command, these are excluded by default even when the `all` argument is provided (it will include a list of loaded modules but not their generated info fields). To get these you must use either the `modules` argument or `everything`.,
+**Modules generated sections**: Starting with Valkey 6, modules can inject their info into the `INFO` command, these are excluded by default even when the `all` argument is provided (it will include a list of loaded modules but not their generated info fields). To get these you must use either the `modules` argument or `everything`.
