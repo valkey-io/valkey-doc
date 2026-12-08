@@ -881,7 +881,7 @@ It accepts the following values:
 * `if-empty`: the replica doesn't perform an automatic failover while its replication offset is 0, meaning it has never received any data from its primary.
   This protects against promoting a replica that has not completed its initial synchronization, for example a newly added replica,
   which would result in the loss of all the data of the shard.
-  As soon as the replica has received data from its primary, it can take part in automatic failovers.
+  As soon as the replica has completed an initial synchronization with its primary, it can take part in automatic failovers.
 
 The `if-empty` value is available since Valkey 9.2. It trades availability for data safety:
 if the only remaining replica of a shard is empty, no automatic failover happens and the shard stays unavailable until the primary
