@@ -1,0 +1,29 @@
+name: Docs freeze
+
+# The core command and topic pages have moved to valkey-io/valkey. See
+# utils/check-freeze.sh.
+#
+# This runs on every pull request, without path filters, so that it can be a
+# required status check.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-freeze:
+    name: Docs freeze
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout valkey-doc
+      uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+      with:
+        fetch-depth: 0
+    - name: Check that no pages that moved to valkey are changed
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        ./utils/check-freeze.sh "origin/$BASE_REF"
