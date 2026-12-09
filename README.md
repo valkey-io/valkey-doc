@@ -3,6 +3,14 @@
 This repo contains the Valkey documentation in Markdown format, which is used
 for generating content for the website and man pages.
 
+> **The documentation is moving into the repositories of the code it documents.**
+> The command and topic pages of the Valkey server are now in the
+> [`docs/` directory of valkey-io/valkey](https://github.com/valkey-io/valkey/tree/unstable/docs),
+> and the module pages are moving to the module repositories.
+> Before opening a pull request here, check whether the page you want to change
+> has moved. See [valkey-io/valkey#4940](https://github.com/valkey-io/valkey/issues/4940)
+> for the plan and the current status.
+
 ## Installing man pages
 
 This repo comes with a Makefile to build and install man pages.
