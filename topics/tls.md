@@ -248,17 +248,25 @@ Negotiated TLS1.3 group: X25519MLKEM768
 
 A server that does not support it prints `<NULL>` as the group.
 
-Valkey has no directive for key exchange groups. To change them, set `Groups`
-in an [OpenSSL configuration file](#openssl-configuration-file). This example
+Use `tls-groups` to change the key exchange groups.
+<!-- TODO: name the first release with tls-groups (valkey-io/valkey#4502). A 9.2.x backport is planned but not released. -->
+It takes a colon-separated list in order of preference, applies to every TLS
+connection the server accepts or makes, including replication and cluster bus
+connections, and can be changed at runtime with `CONFIG SET`. This example
 requires post-quantum key exchange and rejects clients that support only
 classical groups:
 
 ```
-Groups = X25519MLKEM768
+tls-groups X25519MLKEM768
 ```
 
 To prefer post-quantum key exchange while still accepting classical clients,
-list more groups, for example `Groups = X25519MLKEM768:X25519:secp256r1`.
+list more groups, for example `tls-groups X25519MLKEM768:X25519:secp256r1`.
+`valkey-cli` and `valkey-benchmark` take the same list with `--tls-groups`.
+
+Versions without `tls-groups` can set `Groups` in an
+[OpenSSL configuration file](#openssl-configuration-file) instead, for example
+`Groups = X25519MLKEM768`.
 
 ## Performance considerations
 
