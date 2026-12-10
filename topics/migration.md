@@ -63,7 +63,7 @@ The test server must be able to reach the source server over the network.
       ```
       $ valkey-cli -p 6400 REPLICAOF <source-host> <source-port>
       OK
-      $ sleep 5
+      $ sleep 10
       $ valkey-cli -p 6400 INFO REPLICATION | grep master_link_status
       master_link_status:up
       $ valkey-cli -p 6400 DBSIZE

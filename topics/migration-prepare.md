@@ -55,6 +55,9 @@ Replace `<source-host>` and `<source-port>` with the source server's host and po
    ```
    $ valkey-cli -h <source-host> -p <source-port> ACL LIST
    1) "user default on nopass sanitize-payload ~* &* +@all"
+   $ valkey-cli -h <source-host> -p <source-port> CONFIG GET requirepass
+   1) "requirepass"
+   2) ""
    $ valkey-cli -h <source-host> -p <source-port> CONFIG GET maxmemory
    1) "maxmemory"
    2) "0"
