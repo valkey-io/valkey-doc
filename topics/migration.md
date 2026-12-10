@@ -19,7 +19,7 @@ Valkey accepts the following:
 * Commands: For commands your application calls that Valkey doesn't have, see [Command mapping](migration-command-mapping.md).
 
 The examples in this guide were tested with Valkey 9.2.1.
-For more information on installation, refer to the [Install Valkey](installation.md) documentation.
+For more information on installation, refer to the [Install Valkey](installation.md) page.
 
 ## Choose how to move
 
@@ -116,16 +116,18 @@ The test server must be able to reach the source server over the network.
 | Only the snapshot passes | [Snapshot copy](migration-standalone.md#snapshot-copy) | Grows with the size of the data | [Logical copy](migration-standalone.md#logical-copy) |
 | Both fail | [Logical copy](migration-standalone.md#logical-copy), or for a cluster, [copy into a new Valkey cluster](migration-cluster.md#copy-into-a-new-valkey-cluster) | Grows with the size of the data | |
 
-> **Tip:** To move only some keys, use [`MIGRATE`](migration-standalone.md#move-only-some-keys) if the replication check passed, or a logical copy otherwise.
+> **Tip:** To move only some keys, use [`MIGRATE`](migration-standalone.md#move-only-some-keys). It works only if the replication check passed. A logical copy always copies every key.
 
 ## Migration steps
 
-With your method of migrating the data now chosen:
+With your chosen method from the table above:
 
-1. [Check what the method needs](migration-compatibility.md#what-each-method-needs), and the [data types](migration-compatibility.md#data-types) and [modules](migration-compatibility.md#modules) you should use.
+1. Check what your data needs:
+   * For a logical copy, check [Data types](migration-compatibility.md#data-types) and [Modules](migration-compatibility.md#modules), then go to step 2.
+   * For other methods, read the full [Migration compatibility](migration-compatibility.md) page.
 2. [Prepare the source server](migration-prepare.md): record the key count, types, and TTLs, check the commands your application calls, and recreate configuration and ACL users on Valkey.
 3. Migrate the data: [standalone instance](migration-standalone.md) or [cluster](migration-cluster.md).
-4. [Verify the data](migration-verify.md#verify-the-migrated-data), [switch clients](migration-verify.md#switch-clients-to-valkey), and keep a way to [roll back](migration-verify.md#roll-back).
+4. When the method page sends you there: [verify the data](migration-verify.md#verify-the-migrated-data), [switch clients](migration-verify.md#switch-clients-to-valkey), and keep a way to [roll back](migration-verify.md#roll-back).
 
 ## Write to both servers
 

@@ -1,74 +1,70 @@
 ---
-title: Migration compatibility
-description: What Valkey needs from a source server to migrate its data, and the errors that show a method won't work
+title: Command mapping
+description: Commands from other RESP-compatible servers and their Valkey equivalents
 ---
 
-This page lists what Valkey needs from a source server for each migration method.
-To find out which methods your source server supports, run the checks in [Migration to Valkey](migration.md#find-the-method-for-your-source-server).
+This page lists commands that some source servers provide and Valkey doesn't, with the Valkey command to use instead.
+If your application or its scripts call one of these commands, change the call before you switch clients to Valkey.
+To find the commands your application calls, see [Prepare the source server](migration-prepare.md).
 
-## What each method needs
+The list was built by comparing the `COMMAND` output of several source servers with Valkey 9.2.1.
+Each row was tested on a source server that has the command and on Valkey.
+A command that isn't listed here either exists in Valkey or hasn't been tested yet.
 
-| Method | The source server must |
-|--------|------------------------|
-| Replication | Accept `PSYNC` or `SYNC` from a replica and send a snapshot in an RDB format that Valkey can read. |
-| Snapshot copy | Write a snapshot file in an RDB format that Valkey can read. |
-| `MIGRATE` (some keys only) | Support the [MIGRATE](../commands/migrate.md) command in standalone mode, and produce `DUMP` payloads that Valkey can read. |
-| Logical copy | Accept RESP connections and support [SCAN](../commands/scan.md), [TYPE](../commands/type.md), [PTTL](../commands/pttl.md), and the read commands for each data type it stores. |
+The tables use these columns:
 
-Valkey reads RDB format versions up to 11, and the versions that Valkey itself writes.
+* **Source command**: the command your application calls today.
+* **Valkey command**: the command to call on Valkey.
+* **Since**: the first Valkey version that has the Valkey command.
+* **Differences**: what changes in the arguments or the reply.
 
-### Load a snapshot with a newer format version
+## Expiration
 
-Valkey 8.1 and later can try to load a snapshot with a newer format version.
-Set `rdb-version-check relaxed` on a test server and start it with the snapshot.
-Valkey loads every value it can read and exits at the first one it can't, with `Can't handle foreign type or opcode N`.
-If it exits, use a logical copy.
-If it loads, [verify the data](migration-verify.md#verify-the-migrated-data), and set `rdb-version-check` back to `strict` afterwards.
+| Source command | Valkey command | Since | Differences |
+|----------------|----------------|-------|-------------|
+| `FIELDEXPIRE key seconds field` | `HEXPIRE key seconds FIELDS 1 field` | 9.0.0 | Valkey takes a field count and can expire several fields at once. It replies with an array, one result per field. |
+| `FIELDTTL key field` | `HTTL key FIELDS 1 field` | 9.0.0 | Valkey replies with an array, one TTL per field. |
+| `EXPIREMEMBER key field seconds`, on a hash | `HEXPIRE key seconds FIELDS 1 field` | 9.0.0 | As for `FIELDEXPIRE`. On a set or sorted set, there is no equivalent; see [No Valkey equivalent](#no-valkey-equivalent). |
+| `HSETEXPIRE key seconds field value` | `HSET key field value` and `EXPIRE key seconds`, in a `MULTI` transaction | All versions | The source command sets the TTL of the whole key, not of the field. To expire only the field, use `HSETEX`, since 9.0.0. |
 
-```
-$ valkey-server --port <valkey-port> --dir <valkey-data-dir> --appendonly no --rdb-version-check relaxed
-...
-* Done loading RDB, keys loaded: 211, keys expired: 0, all fields expired hashes: 0.
-* DB loaded from disk: 0.023 seconds
-* Ready to accept connections tcp
-$ valkey-cli -h <valkey-host> -p <valkey-port> CONFIG SET rdb-version-check strict
-OK
-```
+## Conditional writes
 
-Each log line starts with a process ID and a timestamp, left out here.
+| Source command | Valkey command | Since | Differences |
+|----------------|----------------|-------|-------------|
+| `CAS key expected new` | `SET key new IFEQ expected` | 8.1.0 | The source command replies `1` on success. `SET` replies `OK` on success and nil if the value didn't match. |
+| `CAD key expected` | `DELIFEQ key expected` | 9.0.0 | Both reply `1` if the key was deleted and `0` otherwise. |
 
-## Errors that identify a method
+## Strings
 
-If a check from [Migration to Valkey](migration.md#find-the-method-for-your-source-server) fails, the Valkey log shows one of these errors.
+| Source command | Valkey command | Since | Differences |
+|----------------|----------------|-------|-------------|
+| `STRALGO LCS KEYS key1 key2` | `LCS key1 key2` | 7.0.0 | Same reply. `LCS` takes key names only; to compare literal strings, store them in keys first. |
 
-| Error | Meaning | Use instead |
-|-------|---------|-------------|
-| `PRIMARY aborted replication with an error: ERR unknown command`, followed by `SYNC` | The source server doesn't support replication to other servers. | Snapshot copy or logical copy |
-| `Primary does not support PSYNC or is in error state` followed by a failed `SYNC` | The source server doesn't support replication to other servers. | Snapshot copy or logical copy |
-| `Can't handle RDB format version N` | The snapshot uses a format version Valkey doesn't read. | [Relaxed loading](#load-a-snapshot-with-a-newer-format-version), or logical copy |
-| `Can't handle foreign type or opcode N in RDB with version N` | With relaxed loading, the snapshot holds a value Valkey can't read. | Logical copy |
-| `ERR DUMP payload version or checksum are wrong` | Reply to `MIGRATE`: the `DUMP` payload uses a newer format than Valkey reads. | Logical copy |
+## Modules and extended data types
 
-## Data types
+These commands come from modules.
+The `valkey/valkey-bundle` container image loads Valkey modules for some of them.
+Module data might not be portable between servers even when the command names match; test with a copy of your data.
 
-Valkey supports strings, hashes, lists, sets, sorted sets, and streams.
-Bitmaps, HyperLogLogs, and geospatial indexes are stored as strings and sorted sets.
+| Source commands | Valkey | Notes |
+|-----------------|--------|-------|
+| `JSON.*` | JSON module, in `valkey/valkey-bundle` | Check each command your application uses with `COMMAND INFO`. |
+| `BF.*` | Bloom filter module, in `valkey/valkey-bundle` | Check each command your application uses with `COMMAND INFO`. |
+| `FT.*` | Search module, in `valkey/valkey-bundle` | `FT.CREATE` and `FT.SEARCH` exist. Check every other `FT.*` command your application uses. |
+| `TS.*`, `CF.*`, `CMS.*`, `TOPK.*`, `TDIGEST.*` | No equivalent in `valkey/valkey-bundle` 9.2.0 | Keep this data on the source server, or move it to another store. |
+| `VADD`, `VSIM`, and other vector set commands | No equivalent | For vector similarity search, see the search module. |
 
-| On the source server | What happens in a logical copy |
-|----------------------|--------------------------------|
-| `TYPE` replies `bitmap` | The key is copied as a string. |
-| `TYPE` replies `hyperloglog` | The key is skipped. Rebuild it on Valkey from your source data. |
-| Members of a set or sorted set expire individually | The members are copied without their expiration. |
+## No Valkey equivalent
 
-## Modules
+| Source command | What it does | Workaround on Valkey |
+|----------------|--------------|----------------------|
+| `SEXPIRE`, `SPEXPIRE`, `SEXPIREAT`, `SPERSIST`, `STTL` and related | Expire individual set members | Store each member as its own key with a TTL, or as a hash field with `HEXPIRE`. |
+| `ZEXPIRE`, `ZPEXPIRE`, `ZEXPIREAT`, `ZPERSIST`, `ZTTL` and related | Expire individual sorted set members | Store the expiration time as a second score in another sorted set, and remove expired members from the application. |
+| `EXPIREMEMBER`, on a set or sorted set | Expire one member | As above. |
+| `SUNIONCARD numkeys key [key ...]` | Count the members of a union | `SUNIONSTORE` into a temporary key, `SCARD` it, then delete it. |
+| `SDIFFCARD numkeys key [key ...]` | Count the members of a difference | `SDIFFSTORE` into a temporary key, `SCARD` it, then delete it. |
+| `SETIFMATCH`, `GETWITHETAG`, `SETWITHETAG` | Writes conditional on a version tag | Compare the value instead, with `SET ... IFEQ`, or keep a version field and check it in a Lua script. |
+| `SETIFGREATER`, `DELIFGREATER` | Writes conditional on a higher version tag | A Lua script that reads, compares, and writes. |
+| `DIGEST key` | Return a hash of the value | Read the value and hash it in the application. |
 
-Keys created by a module have a type that only that module can read.
-Every migration method fails for these keys if Valkey doesn't load an equivalent module.
-To find module equivalents, see [Command mapping](migration-command-mapping.md#modules-and-extended-data-types).
-
-## Configuration
-
-A configuration directive that Valkey doesn't know stops Valkey from starting.
-Start from the default Valkey configuration and copy over the settings you recorded in [Prepare the source server](migration-prepare.md).
-
-Next: [Prepare the source server](migration-prepare.md).
+<!-- TODO: sections for replication and administration commands, and for scripting and functions. Add each section only when its rows are tested. -->
