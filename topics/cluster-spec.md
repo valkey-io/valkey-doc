@@ -895,7 +895,7 @@ The fixed delay ensures that we wait for the `FAIL` state to propagate across th
 
 The random delay is used to desynchronize replicas so they're unlikely to start an election at the same time.
 
-The `REPLICA_RANK` is the rank of this replica regarding the amount of replication data it has processed from the primary.
+The `REPLICA_RANK` is the rank of this replica among its primary's replicas, based mainly on the amount of replication data it has processed from the primary.
 Replicas exchange messages when the primary is failing in order to establish a (best effort) rank:
 the replica with the most updated replication offset is at rank 0, the second most updated at rank 1, and so forth.
 In this way the most updated replicas try to get elected before others.
@@ -909,9 +909,9 @@ In summary, replicas are ranked by:
 2. `cluster-replica-priority` (the lowest value first).
 3. Node ID.
 
-The default value of `cluster-replica-priority` is 0. A replica advertises its priority to the other nodes through the cluster bus,
+The default value of `cluster-replica-priority` is 0, the highest priority. The valid range is 0 to 2147483647. To exclude a replica from automatic failover, use `cluster-replica-no-failover`.
 and a replica that doesn't advertise a priority is treated as having priority 0.
-The value can be changed at runtime using `CONFIG SET`, and a non-zero value is persisted in the `nodes.conf` file.
+The value can be changed at runtime using `CONFIG SET`. To keep the change after a restart, also run `CONFIG REWRITE` or update `valkey.conf`.
 
 The priority is only a tie-breaker. It is not consulted when the replication offsets differ, so under heavy write traffic, where the offsets
 of the replicas are likely to differ, the replication offset remains the deciding factor and the priority may have no effect.
