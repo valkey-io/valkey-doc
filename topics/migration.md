@@ -116,7 +116,7 @@ The test server must be able to reach the source server over the network.
 | Only the snapshot passes | [Snapshot copy](migration-standalone.md#snapshot-copy) | Grows with the size of the data | [Logical copy](migration-standalone.md#logical-copy) |
 | Both fail | [Logical copy](migration-standalone.md#logical-copy), or for a cluster, [copy into a new Valkey cluster](migration-cluster.md#copy-into-a-new-valkey-cluster) | Grows with the size of the data | |
 
-> **Tip:** To move only some keys, use [`MIGRATE`](migration-standalone.md#move-only-some-keys). It works only if the replication check passed. A logical copy always copies every key.
+> **Tip:** To move only some keys, use [`MIGRATE`](migration-standalone.md#move-only-some-keys) if the replication check passed, or a [logical copy](migration-standalone.md#logical-copy) with `--match` otherwise.
 
 ## Migration steps
 

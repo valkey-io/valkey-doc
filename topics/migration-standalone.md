@@ -187,6 +187,7 @@ parser.add_argument("--source-password", default=None)
 parser.add_argument("--valkey-user", default=None)
 parser.add_argument("--valkey-password", default=None)
 parser.add_argument("--cluster", action="store_true", help="Valkey is a cluster")
+parser.add_argument("--match", default="*", help="copy only keys whose names match this pattern (default: all keys)")
 args = parser.parse_args()
 
 src = valkey.Valkey(host=args.source_host, port=args.source_port, db=args.db,
@@ -216,7 +217,7 @@ def write(p, key, kind):
     else:
         raise ValueError("unsupported type")
 
-for key in src.scan_iter(count=1000):
+for key in src.scan_iter(match=args.match, count=1000):
     kind = src.type(key).decode()
     if kind == "bitmap":
         kind = "string"
@@ -246,6 +247,7 @@ The script copies database 0 without a password by default. Add these options if
 * `--source-user <user>` and `--source-password <password>`: log in to the source server.
 * `--valkey-user <user>` and `--valkey-password <password>`: log in to Valkey.
 * `--cluster`: Valkey is a cluster. See [Copy into a new Valkey cluster](migration-cluster.md#copy-into-a-new-valkey-cluster).
+* `--match <pattern>`: copy only keys whose names match the pattern, for example `--match "user:*"`.
 
 To migrate with a logical copy:
 
@@ -274,7 +276,7 @@ To migrate with a logical copy:
 ## Move only some keys
 
 Use this section only if the replication check in [Migration to Valkey](migration.md#find-the-method-for-your-source-server) passed.
-If you used a logical copy, skip this section and go to [Verify the data](migration-verify.md#verify-the-migrated-data).
+Otherwise, move only some keys with a [logical copy](#logical-copy) and `--match`.
 
 [MIGRATE](../commands/migrate.md) moves one or more keys from the source server to Valkey.
 The source server serializes each key with `DUMP` and sends it to Valkey, which restores it with its TTL.
