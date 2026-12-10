@@ -32,7 +32,7 @@ You switch clients after Valkey has caught up.
 
    Set `masteruser` only if the source server uses ACL users.
 
-2. On Valkey, start replicating from the source server:
+2. On Valkey, start replicating from the source server. Valkey connects to the source server's port:
 
    ```
    $ valkey-cli -h <valkey-host> -p <valkey-port> REPLICAOF <source-host> <source-port>
