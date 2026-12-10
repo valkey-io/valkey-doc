@@ -122,6 +122,8 @@ T: the client will not touch the LRU/LFU of the keys it accesses
 R: the client tracking target client is invalid
 B: the client enabled broadcast tracking mode
 I: the client is an import source
+h: the client is being throttled
+H: the client is a high-priority connection: a client from priority-subnets, a replication link, or a slot migration link
 ```
 
 Client's capabilities can be:
