@@ -6,7 +6,7 @@ description: Choose how to move to Valkey from a RESP-compatible server
 This guide helps you to move to Valkey from a server that speaks the RESP protocol.
 In this guide, that server is called the *source server*.
 It covers standalone instances and clusters.
-To move from a key-value store that doesn't speak RESP, export the data with that store's tools and import it into Valkey; this guide doesn't cover that.
+To move from a key-value store that doesn't speak RESP, export the data with that store's tools and import it into Valkey; this guide does **not** cover that.
 
 ## What Valkey accepts
 
@@ -36,73 +36,79 @@ Answer the following three questions in order and stop at the first yes:
    This works with any source server.
 
 3. **Otherwise, move the data.**
-   Run the two checks below to find the method that works for your source server.
+   Run the two checks below to find the method that works best for your source server.
 
 ## Find the method for your source server
 
 > **Tip:** If you already know which method works for your source server, go straight to [Replication](migration-standalone.md#replication), [Snapshot copy](migration-standalone.md#snapshot-copy), [Logical copy](migration-standalone.md#logical-copy), or [Migrate a cluster](migration-cluster.md).
 
-Run these checks against a test Valkey server, not your production target.
+Run these checks against a test Valkey server, **not** your production target.
 Replace `<source-host>` and `<source-port>` with the source server's host and port.
 The test server must be able to reach the source server over the network.
 
-Start a test Valkey server on port 6400:
-
-```
-$ valkey-server --port 6400 --daemonize yes
-$ valkey-cli -p 6400 PING
-PONG
-```
-
-Run the checks in order: if the first check passes, skip the second.
-
-1. **Replication:**
-   Make the test server a replica of the source server, wait a few seconds, and compare the link and the key counts:
+1. Start a test Valkey server on port 6400:
 
    ```
-   $ valkey-cli -p 6400 REPLICAOF <source-host> <source-port>
-   OK
-   $ valkey-cli -p 6400 INFO REPLICATION | grep master_link_status
-   master_link_status:up
-   $ valkey-cli -p 6400 DBSIZE
-   (integer) 212
-   $ valkey-cli -h <source-host> -p <source-port> --scan | wc -l
-   212
+   $ valkey-server --port 6400 --logfile "$PWD/replication-test.log" --daemonize yes
+   $ sleep 1
+   $ valkey-cli -p 6400 PING
+   PONG
    ```
 
-   The check passes if the link is `up` and the two key counts match.
-   Detach the test server when you're done:
+2. Run the checks in order: if the first check passes, skip the second.
+
+   **Replication:**
+      Make the test server a replica of the source server, wait a few seconds, and compare the link and the key counts:
+
+      ```
+      $ valkey-cli -p 6400 REPLICAOF <source-host> <source-port>
+      OK
+      $ sleep 5
+      $ valkey-cli -p 6400 INFO REPLICATION | grep master_link_status
+      master_link_status:up
+      $ valkey-cli -p 6400 DBSIZE
+      (integer) 212
+      $ valkey-cli -h <source-host> -p <source-port> --scan | wc -l
+      212
+      ```
+
+      The check passes if the link is `up` and the two key counts match.
+      The check fails if the link stays `down` and `DBSIZE` returns `(integer) 0`. The reason is in `replication-test.log`.
+      Detach the test server when you're done:
+
+      ```
+      $ valkey-cli -p 6400 REPLICAOF NO ONE
+      OK
+      ```
+
+   **Snapshot:**
+      Make the source server write a snapshot file, copy it into a new folder, and start a second test server on port 6401 with that folder as its data directory.
+      Replace `<snapshot-file>` with the source server's snapshot file; [Snapshot copy](migration-standalone.md#snapshot-copy), step 1, shows how to find it.
+
+      ```
+      $ valkey-cli -h <source-host> -p <source-port> SAVE
+      OK
+      $ mkdir snapshot-test
+      $ scp <source-host>:<snapshot-file> snapshot-test/dump.rdb
+      $ valkey-server --port 6401 --dir "$PWD/snapshot-test" --logfile "$PWD/snapshot-test.log" --daemonize yes
+      $ sleep 5
+      $ valkey-cli -p 6401 DBSIZE
+      (integer) 212
+      $ valkey-cli -p 6401 SHUTDOWN NOSAVE
+      ```
+
+      If `SAVE` returns an error, such as `ERR unknown command`, the source server can't write a snapshot file, and the check fails.
+      The check passes if the key count matches.
+      If `DBSIZE` returns `LOADING`, Valkey is still loading the snapshot: wait a few seconds and run it again.
+      If `DBSIZE` can't connect, Valkey couldn't load the snapshot, and the check fails. The reason is in `snapshot-test.log`.
+
+      > **Tip:** If Valkey couldn't load the snapshot because of `Can't handle RDB format version N`, you can try [relaxed loading](migration-compatibility.md#load-a-snapshot-with-a-newer-format-version) before you count the check as failed.
+
+3. When you're done with the checks, stop the test server:
 
    ```
-   $ valkey-cli -p 6400 REPLICAOF NO ONE
-   OK
+   $ valkey-cli -p 6400 SHUTDOWN NOSAVE
    ```
-
-2. **Snapshot:**
-   Make the source server write a snapshot file, copy it into a new folder, and start a second test server on port 6401 with that folder as its data directory.
-   Replace `<snapshot-file>` with the source server's snapshot file; [Snapshot copy](migration-standalone.md#snapshot-copy), step 1, shows how to find it.
-
-   ```
-   $ valkey-cli -h <source-host> -p <source-port> SAVE
-   OK
-   $ mkdir snapshot-test
-   $ scp <source-host>:<snapshot-file> snapshot-test/dump.rdb
-   $ valkey-server --port 6401 --dir "$PWD/snapshot-test" --logfile "$PWD/snapshot-test.log" --daemonize yes
-   $ valkey-cli -p 6401 DBSIZE
-   (integer) 212
-   $ valkey-cli -p 6401 SHUTDOWN NOSAVE
-   ```
-
-   The check passes if the key count matches.
-   If `DBSIZE` can't connect, Valkey couldn't load the snapshot, and the check fails. The reason is in `snapshot-test.log`.
-
-   > **Tip:** If Valkey couldn't load the snapshot because of `Can't handle RDB format version N`, you can try [relaxed loading](migration-compatibility.md#load-a-snapshot-with-a-newer-format-version) before you count the check as failed.
-
-When you're done with the checks, stop the test server:
-
-```
-$ valkey-cli -p 6400 SHUTDOWN NOSAVE
-```
 
 | Result | Use | Downtime | If that doesn't suit you |
 |--------|-----|----------|--------------------------|
@@ -114,9 +120,9 @@ $ valkey-cli -p 6400 SHUTDOWN NOSAVE
 
 ## Migration steps
 
-With your method chosen:
+With your method of migrating the data now chosen:
 
-1. [Check what the method needs](migration-compatibility.md#what-each-method-needs), and the [data types](migration-compatibility.md#data-types) and [modules](migration-compatibility.md#modules) you use.
+1. [Check what the method needs](migration-compatibility.md#what-each-method-needs), and the [data types](migration-compatibility.md#data-types) and [modules](migration-compatibility.md#modules) you should use.
 2. [Prepare the source server](migration-prepare.md): record the key count, types, and TTLs, check the commands your application calls, and recreate configuration and ACL users on Valkey.
 3. Migrate the data: [standalone instance](migration-standalone.md) or [cluster](migration-cluster.md).
 4. [Verify the data](migration-verify.md#verify-the-migrated-data), [switch clients](migration-verify.md#switch-clients-to-valkey), and keep a way to [roll back](migration-verify.md#roll-back).

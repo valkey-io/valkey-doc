@@ -1,136 +1,74 @@
 ---
-title: Migration to Valkey
-description: Choose how to move to Valkey from a RESP-compatible server
+title: Migration compatibility
+description: What Valkey needs from a source server to migrate its data, and the errors that show a method won't work
 ---
 
-This guide helps you to move to Valkey from a server that speaks the RESP protocol.
-In this guide, that server is called the *source server*.
-It covers standalone instances and clusters.
-To move from a key-value store that doesn't speak RESP, export the data with that store's tools and import it into Valkey; this guide doesn't cover that.
+This page lists what Valkey needs from a source server for each migration method.
+To find out which methods your source server supports, run the checks in [Migration to Valkey](migration.md#find-the-method-for-your-source-server).
 
-## What Valkey accepts
+## What each method needs
 
-Valkey accepts the following:
+| Method | The source server must |
+|--------|------------------------|
+| Replication | Accept `PSYNC` or `SYNC` from a replica and send a snapshot in an RDB format that Valkey can read. |
+| Snapshot copy | Write a snapshot file in an RDB format that Valkey can read. |
+| `MIGRATE` (some keys only) | Support the [MIGRATE](../commands/migrate.md) command in standalone mode, and produce `DUMP` payloads that Valkey can read. |
+| Logical copy | Accept RESP connections and support [SCAN](../commands/scan.md), [TYPE](../commands/type.md), [PTTL](../commands/pttl.md), and the read commands for each data type it stores. |
 
-* Clients: Valkey speaks RESP2 and RESP3. Client libraries that connect to the source server can connect to Valkey.
-* Replication: Valkey can replicate from a source server that supports `PSYNC` or `SYNC` and sends a snapshot Valkey can read.
-* Snapshot files: Valkey loads RDB files up to format version 11.
-* Any RESP server: If none of the above applies, Valkey can still receive a copy of every key over RESP.
-* Commands: For commands your application calls that Valkey doesn't have, see [Command mapping](migration-command-mapping.md).
+Valkey reads RDB format versions up to 11, and the versions that Valkey itself writes.
 
-The examples in this guide were tested with Valkey 9.2.1.
-For more information on installation, refer to the [Install Valkey](installation.md) documentation.
+### Load a snapshot with a newer format version
 
-## Choose how to move
-
-Answer the following three questions in order and stop at the first yes:
-
-1. **Is the source server only a cache, with the data kept in another database?**
-   Point your application at an empty Valkey server.
-   It fills up again as the application reads data that is missing from the cache.
-   Expect more cache misses, and more load on the other database, until Valkey has warmed up.
-   You don't need the rest of this guide.
-
-2. **Can you change the application to write to both servers?**
-   [Write to both servers](#write-to-both-servers): new writes go to the source server and Valkey, and you switch reads to Valkey when it holds everything.
-   This works with any source server.
-
-3. **Otherwise, move the data.**
-   Run the two checks below to find the method that works for your source server.
-
-## Find the method for your source server
-
-> **Tip:** If you already know which method works for your source server, go straight to [Replication](migration-standalone.md#replication), [Snapshot copy](migration-standalone.md#snapshot-copy), [Logical copy](migration-standalone.md#logical-copy), or [Migrate a cluster](migration-cluster.md).
-
-Run these checks against a test Valkey server, not your production target.
-Replace `<source-host>` and `<source-port>` with the source server's host and port.
-The test server must be able to reach the source server over the network.
-
-Start a test Valkey server on port 6400:
+Valkey 8.1 and later can try to load a snapshot with a newer format version.
+Set `rdb-version-check relaxed` on a test server and start it with the snapshot.
+Valkey loads every value it can read and exits at the first one it can't, with `Can't handle foreign type or opcode N`.
+If it exits, use a logical copy.
+If it loads, [verify the data](migration-verify.md#verify-the-migrated-data), and set `rdb-version-check` back to `strict` afterwards.
 
 ```
-$ valkey-server --port 6400 --daemonize yes
-$ valkey-cli -p 6400 PING
-PONG
+$ valkey-server --port <valkey-port> --dir <valkey-data-dir> --appendonly no --rdb-version-check relaxed
+...
+* Done loading RDB, keys loaded: 211, keys expired: 0, all fields expired hashes: 0.
+* DB loaded from disk: 0.023 seconds
+* Ready to accept connections tcp
+$ valkey-cli -h <valkey-host> -p <valkey-port> CONFIG SET rdb-version-check strict
+OK
 ```
 
-Run the checks in order: if the first check passes, skip the second.
+Each log line starts with a process ID and a timestamp, left out here.
 
-1. **Replication:**
-   Make the test server a replica of the source server, wait a few seconds, and compare the link and the key counts:
+## Errors that identify a method
 
-   ```
-   $ valkey-cli -p 6400 REPLICAOF <source-host> <source-port>
-   OK
-   $ valkey-cli -p 6400 INFO REPLICATION | grep master_link_status
-   master_link_status:up
-   $ valkey-cli -p 6400 DBSIZE
-   (integer) 212
-   $ valkey-cli -h <source-host> -p <source-port> --scan | wc -l
-   212
-   ```
+If a check from [Migration to Valkey](migration.md#find-the-method-for-your-source-server) fails, the Valkey log shows one of these errors.
 
-   The check passes if the link is `up` and the two key counts match.
-   Detach the test server when you're done:
+| Error | Meaning | Use instead |
+|-------|---------|-------------|
+| `PRIMARY aborted replication with an error: ERR unknown command`, followed by `SYNC` | The source server doesn't support replication to other servers. | Snapshot copy or logical copy |
+| `Primary does not support PSYNC or is in error state` followed by a failed `SYNC` | The source server doesn't support replication to other servers. | Snapshot copy or logical copy |
+| `Can't handle RDB format version N` | The snapshot uses a format version Valkey doesn't read. | [Relaxed loading](#load-a-snapshot-with-a-newer-format-version), or logical copy |
+| `Can't handle foreign type or opcode N in RDB with version N` | With relaxed loading, the snapshot holds a value Valkey can't read. | Logical copy |
+| `ERR DUMP payload version or checksum are wrong` | Reply to `MIGRATE`: the `DUMP` payload uses a newer format than Valkey reads. | Logical copy |
 
-   ```
-   $ valkey-cli -p 6400 REPLICAOF NO ONE
-   OK
-   ```
+## Data types
 
-2. **Snapshot:**
-   Make the source server write a snapshot file, copy it into a new folder, and start a second test server on port 6401 with that folder as its data directory.
-   Replace `<snapshot-file>` with the source server's snapshot file; [Snapshot copy](migration-standalone.md#snapshot-copy), step 1, shows how to find it.
+Valkey supports strings, hashes, lists, sets, sorted sets, and streams.
+Bitmaps, HyperLogLogs, and geospatial indexes are stored as strings and sorted sets.
 
-   ```
-   $ valkey-cli -h <source-host> -p <source-port> SAVE
-   OK
-   $ mkdir snapshot-test
-   $ scp <source-host>:<snapshot-file> snapshot-test/dump.rdb
-   $ valkey-server --port 6401 --dir "$PWD/snapshot-test" --logfile "$PWD/snapshot-test.log" --daemonize yes
-   $ valkey-cli -p 6401 DBSIZE
-   (integer) 212
-   $ valkey-cli -p 6401 SHUTDOWN NOSAVE
-   ```
+| On the source server | What happens in a logical copy |
+|----------------------|--------------------------------|
+| `TYPE` replies `bitmap` | The key is copied as a string. |
+| `TYPE` replies `hyperloglog` | The key is skipped. Rebuild it on Valkey from your source data. |
+| Members of a set or sorted set expire individually | The members are copied without their expiration. |
 
-   The check passes if the key count matches.
-   If `DBSIZE` can't connect, Valkey couldn't load the snapshot, and the check fails. The reason is in `snapshot-test.log`.
+## Modules
 
-   > **Tip:** If Valkey couldn't load the snapshot because of `Can't handle RDB format version N`, you can try [relaxed loading](migration-compatibility.md#load-a-snapshot-with-a-newer-format-version) before you count the check as failed.
+Keys created by a module have a type that only that module can read.
+Every migration method fails for these keys if Valkey doesn't load an equivalent module.
+To find module equivalents, see [Command mapping](migration-command-mapping.md#modules-and-extended-data-types).
 
-When you're done with the checks, stop the test server:
+## Configuration
 
-```
-$ valkey-cli -p 6400 SHUTDOWN NOSAVE
-```
+A configuration directive that Valkey doesn't know stops Valkey from starting.
+Start from the default Valkey configuration and copy over the settings you recorded in [Prepare the source server](migration-prepare.md).
 
-| Result | Use | Downtime | If that doesn't suit you |
-|--------|-----|----------|--------------------------|
-| Replication passes | [Replication](migration-standalone.md#replication), or for a cluster, [add Valkey nodes and fail over](migration-cluster.md#add-valkey-nodes-and-fail-over) | Seconds | [Snapshot copy](migration-standalone.md#snapshot-copy) |
-| Only the snapshot passes | [Snapshot copy](migration-standalone.md#snapshot-copy) | Grows with the size of the data | [Logical copy](migration-standalone.md#logical-copy) |
-| Both fail | [Logical copy](migration-standalone.md#logical-copy), or for a cluster, [copy into a new Valkey cluster](migration-cluster.md#copy-into-a-new-valkey-cluster) | Grows with the size of the data | |
-
-> **Tip:** To move only some keys, use [`MIGRATE`](migration-standalone.md#move-only-some-keys) if the replication check passed, or a logical copy otherwise.
-
-## Migration steps
-
-With your method chosen:
-
-1. [Check what the method needs](migration-compatibility.md#what-each-method-needs), and the [data types](migration-compatibility.md#data-types) and [modules](migration-compatibility.md#modules) you use.
-2. [Prepare the source server](migration-prepare.md): record the key count, types, and TTLs, check the commands your application calls, and recreate configuration and ACL users on Valkey.
-3. Migrate the data: [standalone instance](migration-standalone.md) or [cluster](migration-cluster.md).
-4. [Verify the data](migration-verify.md#verify-the-migrated-data), [switch clients](migration-verify.md#switch-clients-to-valkey), and keep a way to [roll back](migration-verify.md#roll-back).
-
-## Write to both servers
-
-This is an alternative for teams that can change their application code. New writes go to both servers while older keys are copied over, so it is not required to know whether Valkey can replicate from the source or load its snapshots.
-
-1. Create the Valkey server and recreate the source server's configuration and ACL users on it.
-2. Change the application so that every write, including deletes and expirations, goes to both servers.
-   If a write fails on one server, the application must retry it or record it, or the two servers drift apart.
-3. Copy the keys that existed before step 2.
-   If every key has a TTL, you can wait for the old keys to expire instead.
-   Otherwise, run a [logical copy](migration-standalone.md#logical-copy) while the application writes to both servers.
-   A key that the application changes while the copy reads it can end up with the older value on Valkey, so run the copy when writes are few.
-4. [Verify the data](migration-verify.md#verify-the-migrated-data).
-5. Switch reads to Valkey, then stop writing to the source server.
+Next: [Prepare the source server](migration-prepare.md).
