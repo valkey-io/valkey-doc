@@ -911,10 +911,28 @@ The fixed delay ensures that we wait for the `FAIL` state to propagate across th
 
 The random delay is used to desynchronize replicas so they're unlikely to start an election at the same time.
 
-The `REPLICA_RANK` is the rank of this replica regarding the amount of replication data it has processed from the primary.
+The `REPLICA_RANK` is the rank of this replica among its primary's replicas, based mainly on the amount of replication data it has processed from the primary.
 Replicas exchange messages when the primary is failing in order to establish a (best effort) rank:
 the replica with the most updated replication offset is at rank 0, the second most updated at rank 1, and so forth.
 In this way the most updated replicas try to get elected before others.
+
+Starting from Valkey 9.2, replicas with the same replication offset are ranked using the `cluster-replica-priority` configuration, set on each replica node.
+A replica with a lower `cluster-replica-priority` value gets a better rank and starts its election earlier than replicas with a higher value.
+If both the replication offset and the priority are equal, the replicas are ordered by node ID.
+In summary, replicas are ranked by:
+
+1. Replication offset (the most updated replica first).
+2. `cluster-replica-priority` (the lowest value first).
+3. Node ID.
+
+The default value of `cluster-replica-priority` is 0, the highest priority. The valid range is 0 to 2147483647. To exclude a replica from automatic failover, use `cluster-replica-no-failover`.
+and a replica that doesn't advertise a priority is treated as having priority 0.
+The value can be changed at runtime using `CONFIG SET`. To keep the change after a restart, also run `CONFIG REWRITE` or update `valkey.conf`.
+
+The priority is only a tie-breaker. It is not consulted when the replication offsets differ, so under heavy write traffic, where the offsets
+of the replicas are likely to differ, the replication offset remains the deciding factor and the priority may have no effect.
+It is most useful in clusters with little write traffic, for example to prefer replicas located in the same availability zone as the failed primary,
+so that the new primary stays close to its clients.
 
 Rank order is not strictly enforced; if a replica of higher rank fails to be
 elected, the others will try shortly.
