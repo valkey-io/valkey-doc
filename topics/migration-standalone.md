@@ -53,6 +53,13 @@ You switch clients after Valkey has caught up.
 
    `master_link_status:up` means the initial copy has finished and Valkey is receiving writes.
 
+   > **Note:** If the source server receives many writes during the initial copy, the link can stay `down` or drop and restart. If the source server's log shows `exceeding output buffer hard limit`, record the current limit, remove the limit for replicas until the link is `up`, then set the recorded value back:
+
+      ```
+      $ valkey-cli -h <source-host> -p <source-port> CONFIG GET client-output-buffer-limit
+      $ valkey-cli -h <source-host> -p <source-port> CONFIG SET client-output-buffer-limit "replica 0 0 0"
+      ```
+
 4. Compare key counts on both servers, as described in [Verify the migrated data](migration-verify.md#verify-the-migrated-data).
 
 5. Stop writes on the source server, and wait until the replication offsets match:
@@ -169,6 +176,9 @@ It needs no replication support and no shared file format, so it works with ever
 It is a point-in-time copy: stop writes on the source server before you start, and keep them stopped until clients point at Valkey.
 
 The following script does a logical copy. Save it as `valkey_copy.py`.
+The script is an example, not a supported tool, read it before you run it, and adapt it to your data.
+It copies one key at a time and reads each value whole, so it is slow on large datasets.
+In tests it copied about 1,400 to 2,300 keys per second, or 10 to 16 minutes per million keys.
 It needs Python 3 and the `valkey` client library (`pip install valkey`).
 It walks the keyspace with `SCAN`, reads each key with the command for its type, writes it to Valkey with its TTL, and reports the keys it skipped.
 

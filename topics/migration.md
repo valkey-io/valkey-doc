@@ -97,7 +97,7 @@ The test server must be able to reach the source server over the network.
       $ valkey-cli -p 6401 SHUTDOWN NOSAVE
       ```
 
-      If `SAVE` returns an error, such as `ERR unknown command`, the source server can't write a snapshot file, and the check fails.
+      If `SAVE` returns `ERR Background save already in progress`, the source server is already writing a snapshot. Wait until `LASTSAVE` returns a newer time, then run `SAVE` again, and continue when it returns `OK`.
       The check passes if the key count matches.
       If `DBSIZE` returns `LOADING`, Valkey is still loading the snapshot: wait a few seconds and run it again.
       If `DBSIZE` can't connect, Valkey couldn't load the snapshot, and the check fails. The reason is in `snapshot-test.log`.

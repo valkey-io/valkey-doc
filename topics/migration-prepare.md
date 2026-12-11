@@ -48,7 +48,7 @@ Replace `<source-host>` and `<source-port>` with the source server's host and po
    used_memory_human:1.96M
    ```
 
-   > **Note:** If the command prints nothing, the source server doesn't report memory use. This is common for servers that keep data on disk. Valkey keeps all data in memory, so find out how much it needs before you migrate by following these steps: run a [logical copy](migration-standalone.md#logical-copy) into a test Valkey server, then run `valkey-cli -p <port> INFO MEMORY | grep used_memory_human` on it. For how Valkey behaves when it runs out of memory, see [Key eviction](lru-cache.md).
+   > **Note:** If the command prints nothing, the source server doesn't report memory use. This is common for servers that keep data on disk. Valkey keeps all data in memory, so find out how much it needs before you migrate by following these steps: run a [logical copy](migration-standalone.md#logical-copy) into a test Valkey server, then run `valkey-cli -p <port> INFO MEMORY | grep used_memory_human` on it. If Valkey runs out of memory during a copy and `maxmemory-policy` is set to an eviction policy, such as `allkeys-lru`, Valkey removes keys to make room. The copy still reports every key as copied. Set `maxmemory` on every Valkey server or cluster node above the memory the data uses, and compare key counts after the copy. For how Valkey behaves when it runs out of memory, see [Key eviction](lru-cache.md).
 
 5. **Settings and users.** Record the ACL users, `maxmemory`, `maxmemory-policy`, and persistence settings, and recreate them on Valkey.
 

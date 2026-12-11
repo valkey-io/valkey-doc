@@ -68,6 +68,8 @@ The example was tested with a source cluster of three primaries and Valkey 9.2.1
    (integer) 70
    ```
 
+   If a Valkey node's link stays `down` or keeps restarting on a busy source node, see the note in [Replication](migration-standalone.md#replication), step 3.
+
 5. Stop writes, then compare replication offsets for each pair: `master_repl_offset` on the primary must equal `slave_repl_offset` on its Valkey replica.
 
    ```
