@@ -1,0 +1,29 @@
+name: Check moved docs
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  check-moved-docs:
+    runs-on: ubuntu-latest
+    name: Check moved docs
+    # The docs sync opens its PRs from docs-sync/* branches in this repo.
+    if: >-
+      !(startsWith(github.head_ref, 'docs-sync/') &&
+        github.event.pull_request.head.repo.full_name == github.repository)
+    steps:
+      - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+        with:
+          fetch-depth: 0
+      - name: Fail on changes to pages that moved to valkey-io/valkey
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Deleting a moved page is allowed, adding or editing one is not.
+          moved=$(git diff --name-only --no-renames --diff-filter=d "$BASE_SHA"...HEAD |
+            awk -F'\t' 'NR==FNR { if ($2 == "valkey") owned[$1]; next } $0 in owned' .github/partition.tsv -)
+          if [ -n "$moved" ]; then
+            for f in $moved; do
+              echo "::error file=$f::$f now lives in valkey-io/valkey as docs/$f. Open this change against https://github.com/valkey-io/valkey/tree/unstable/docs instead."
+            done
+            exit 1
+          fi
