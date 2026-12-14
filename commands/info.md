@@ -284,6 +284,8 @@ Here is the description of fields.
 Here is the meaning of all fields in the **server** section:
 
 *   `redis_version`: Redis OSS version this Valkey server is compatible with
+*   `server_name`: Name of the server implementation (`valkey` for Valkey
+    servers)
 *   `valkey_version`: Valkey version number (e.g. 7.2.5)
 *   `valkey_release_stage`: The status of the Valkey version: "ga" for generally available versions; "rc1", "rc2", etc. for release candidates; "dev" for development versions. Added in 8.1.
 *   `redis_git_sha1`:  Git SHA1
