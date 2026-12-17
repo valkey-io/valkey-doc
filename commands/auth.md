@@ -17,6 +17,16 @@ This form authenticates against the "default" user's password set with `requirep
 If the password provided via AUTH matches the password in the configuration file, the server replies with the `OK` status code and starts accepting commands.
 Otherwise, an error is returned and the clients needs to try a new password.
 
+On a connection with existing Pub/Sub subscriptions, successful authentication
+keeps subscriptions allowed by the newly authenticated user and removes those
+the user cannot access. In RESP3, the server sends matching unsubscribe push
+messages after `OK`. If subscriptions are removed while the connection's final
+protocol is RESP2, the server sends the normal reply and then closes the
+connection without additional unsubscribe arrays. Failed authentication leaves
+the current user and subscriptions unchanged. See [Pub/Sub authentication
+behavior](../topics/pubsub.md#authentication-and-subscriptions) for transaction
+ordering and connection behavior.
+
 ## Security notice
 
 Because of the high performance nature of Valkey, it is possible to try

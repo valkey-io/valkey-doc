@@ -64,6 +64,16 @@ protocol to the specified version and also accepts the following options:
 * `AUTH <username> <password>`: directly authenticate the connection in addition to switching to the specified protocol version. This makes calling [`AUTH`](auth.md) before `HELLO` unnecessary when setting up a new connection. Note that the `username` can be set to "default" to authenticate against a server that does not use ACLs, but rather the simpler `requirepass` mechanism.
 * `SETNAME <clientname>`: this is the equivalent of calling [`CLIENT SETNAME`](client-setname.md).
 
+If `HELLO` with `AUTH` successfully changes the user on a connection with
+existing Pub/Sub subscriptions, the server removes subscriptions denied by the
+new user. In RESP3, matching unsubscribe push messages follow the `HELLO`
+reply. If the selected protocol is RESP2 and any subscription is removed, the
+server sends the `HELLO` reply and closes the connection without additional
+unsubscribe arrays. The connection stays open when no subscription is removed.
+Failed authentication leaves the existing subscriptions unchanged. See [Pub/Sub
+authentication behavior](../topics/pubsub.md#authentication-and-subscriptions)
+for transaction ordering and connection behavior.
+
 ## Reply
 
 Map of server properties.

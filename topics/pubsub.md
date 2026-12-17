@@ -37,6 +37,40 @@ However, if RESP3 is used (see `HELLO`), a client can issue any commands while i
 
 Please note that when using `valkey-cli`, in subscribed mode commands such as `UNSUBSCRIBE` and `PUNSUBSCRIBE` cannot be used because `valkey-cli` will not accept any commands and can only quit the mode with `Ctrl-C`.
 
+## Authentication and subscriptions
+
+When a client successfully authenticates with `AUTH`,
+`HELLO` with `AUTH`, or a module authentication API, Valkey keeps its direct,
+pattern, and shard subscriptions only where the new user has channel access.
+Denied subscriptions are removed, so future publications no longer select
+them. Failed authentication does not change the existing subscriptions.
+
+In RESP3, each removed subscription produces an `unsubscribe`, `punsubscribe`,
+or `sunsubscribe` push message with the updated subscription count. `AUTH`
+sends `OK` before these pushes, and `HELLO` with `AUTH` sends its handshake
+reply first using the selected protocol. If authentication occurs inside
+`EXEC`, denied subscriptions are removed immediately, before later commands in
+the transaction run. Any remaining RESP3 removal pushes follow the `EXEC`
+reply, using the connection's final protocol. Their counts step down to the
+final subscription count. A later explicit subscribe or named unsubscribe for
+the same name can supersede a pending removal notification. A mass unsubscribe
+leaves named removal notifications pending.
+
+If the final protocol is RESP2 and authentication removes any subscription,
+the server completes the current command's reply and then closes the
+connection. It sends no additional unsubscribe arrays. This can occur when
+a subscribed RESP3 connection uses `HELLO 2 AUTH`, or when a transaction queues
+`SUBSCRIBE` followed by `AUTH`. Remaining permitted subscriptions also end when
+the connection closes. Applications should reconnect and subscribe under the
+new identity. If no subscription is removed, the connection remains open.
+
+An existing limitation also applies when a single `SUBSCRIBE` queued in
+`MULTI` names multiple channels: its acknowledgements can misframe the `EXEC`
+reply independently of authentication. Avoid that command shape inside
+`MULTI`.
+
+`RESET` clears all subscriptions without individual unsubscribe notifications.
+
 ## Delivery semantics
 
 Valkey' Pub/Sub exhibits _at-most-once_ message delivery semantics.
