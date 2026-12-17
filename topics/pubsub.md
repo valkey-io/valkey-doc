@@ -37,6 +37,33 @@ However, if RESP3 is used (see `HELLO`), a client can issue any commands while i
 
 Please note that when using `valkey-cli`, in subscribed mode commands such as `UNSUBSCRIBE` and `PUNSUBSCRIBE` cannot be used because `valkey-cli` will not accept any commands and can only quit the mode with `Ctrl-C`.
 
+## Authentication and subscriptions
+
+When a client successfully authenticates with `AUTH`,
+`HELLO` with `AUTH`, or a module authentication API, Valkey keeps its direct,
+pattern, and shard subscriptions only where the new user has channel access.
+Denied subscriptions are removed, so future publications no longer select
+them. Messages already queued for delivery are not retracted. Failed
+authentication does not change the existing subscriptions.
+
+Each removed subscription produces an `unsubscribe`, `punsubscribe`, or
+`sunsubscribe` notification with the updated subscription count. RESP3 uses
+push messages; RESP2 uses the usual Pub/Sub arrays. `AUTH` sends `OK` first,
+and `HELLO` with `AUTH` sends its handshake reply first using the selected
+protocol. If authentication occurs inside `EXEC`, denied subscriptions are
+removed immediately, before later commands in the transaction run. The server
+sends any remaining removal notifications after the `EXEC` reply, using the
+connection's final RESP version. Their counts step down to the final
+subscription count. A later explicit subscribe or unsubscribe for the same name
+can supersede a pending removal notification.
+
+RESP2 clients can encounter these arrays after a subscribed RESP3 connection
+uses `HELLO 2 AUTH`, or after a transaction queues `SUBSCRIBE` followed by
+`AUTH`. Such clients must read the unsubscribe arrays before interpreting a
+later frame as another command's reply. A client library that cannot handle
+this sequence should use a fresh connection when changing identity. `RESET`
+clears all subscriptions without individual unsubscribe notifications.
+
 ## Delivery semantics
 
 Valkey' Pub/Sub exhibits _at-most-once_ message delivery semantics.
