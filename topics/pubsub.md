@@ -63,6 +63,12 @@ a subscribed RESP3 connection uses `HELLO 2 AUTH`, or when a transaction queues
 `SUBSCRIBE` followed by `AUTH`. Remaining permitted subscriptions also end when
 the connection closes. Applications should reconnect and subscribe under the
 new identity. If no subscription is removed, the connection remains open.
+
+An existing limitation also applies when a single `SUBSCRIBE` queued in
+`MULTI` names multiple channels: its acknowledgements can misframe the `EXEC`
+reply independently of authentication. Avoid that command shape inside
+`MULTI`.
+
 `RESET` clears all subscriptions without individual unsubscribe notifications.
 
 ## Delivery semantics
