@@ -43,26 +43,27 @@ When a client successfully authenticates with `AUTH`,
 `HELLO` with `AUTH`, or a module authentication API, Valkey keeps its direct,
 pattern, and shard subscriptions only where the new user has channel access.
 Denied subscriptions are removed, so future publications no longer select
-them. Messages already queued for delivery are not retracted. Failed
-authentication does not change the existing subscriptions.
+them. Failed authentication does not change the existing subscriptions.
 
-Each removed subscription produces an `unsubscribe`, `punsubscribe`, or
-`sunsubscribe` notification with the updated subscription count. RESP3 uses
-push messages; RESP2 uses the usual Pub/Sub arrays. `AUTH` sends `OK` first,
-and `HELLO` with `AUTH` sends its handshake reply first using the selected
-protocol. If authentication occurs inside `EXEC`, denied subscriptions are
-removed immediately, before later commands in the transaction run. The server
-sends any remaining removal notifications after the `EXEC` reply, using the
-connection's final RESP version. Their counts step down to the final
-subscription count. A later explicit subscribe or unsubscribe for the same name
-can supersede a pending removal notification.
+In RESP3, each removed subscription produces an `unsubscribe`, `punsubscribe`,
+or `sunsubscribe` push message with the updated subscription count. `AUTH`
+sends `OK` before these pushes, and `HELLO` with `AUTH` sends its handshake
+reply first using the selected protocol. If authentication occurs inside
+`EXEC`, denied subscriptions are removed immediately, before later commands in
+the transaction run. Any remaining RESP3 removal pushes follow the `EXEC`
+reply, using the connection's final protocol. Their counts step down to the
+final subscription count. A later explicit subscribe or named unsubscribe for
+the same name can supersede a pending removal notification. A mass unsubscribe
+leaves named removal notifications pending.
 
-RESP2 clients can encounter these arrays after a subscribed RESP3 connection
-uses `HELLO 2 AUTH`, or after a transaction queues `SUBSCRIBE` followed by
-`AUTH`. Such clients must read the unsubscribe arrays before interpreting a
-later frame as another command's reply. A client library that cannot handle
-this sequence should use a fresh connection when changing identity. `RESET`
-clears all subscriptions without individual unsubscribe notifications.
+If the final protocol is RESP2 and authentication removes any subscription,
+the server completes the current command's reply and then closes the
+connection. It sends no additional unsubscribe arrays. This can occur when
+a subscribed RESP3 connection uses `HELLO 2 AUTH`, or when a transaction queues
+`SUBSCRIBE` followed by `AUTH`. Remaining permitted subscriptions also end when
+the connection closes. Applications should reconnect and subscribe under the
+new identity. If no subscription is removed, the connection remains open.
+`RESET` clears all subscriptions without individual unsubscribe notifications.
 
 ## Delivery semantics
 

@@ -66,11 +66,13 @@ protocol to the specified version and also accepts the following options:
 
 If `HELLO` with `AUTH` successfully changes the user on a connection with
 existing Pub/Sub subscriptions, the server removes subscriptions denied by the
-new user. Matching unsubscribe notifications follow the `HELLO` reply and use
-the selected RESP version: pushes in RESP3 and Pub/Sub arrays in RESP2. Failed
-authentication leaves the existing subscriptions unchanged. See [Pub/Sub
+new user. In RESP3, matching unsubscribe push messages follow the `HELLO`
+reply. If the selected protocol is RESP2 and any subscription is removed, the
+server sends the `HELLO` reply and closes the connection without additional
+unsubscribe arrays. The connection stays open when no subscription is removed.
+Failed authentication leaves the existing subscriptions unchanged. See [Pub/Sub
 authentication behavior](../topics/pubsub.md#authentication-and-subscriptions)
-for client guidance when switching to RESP2.
+for transaction ordering and connection behavior.
 
 ## Reply
 
