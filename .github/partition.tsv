@@ -1,4 +1,4 @@
-# valkey-io/valkey-doc@2c8cda491714dbc5ce4b8c3d52578f63d919e5dd: path<TAB>owner repo<TAB>why. Rows owned by valkey moved to valkey-io/valkey docs/ in valkey-io/valkey#5797. GENERATED = built from valkey src/module.c.
+# Each row of valkey-io/valkey-doc@2c8cda491714dbc5ce4b8c3d52578f63d919e5dd is a path, its owner repo (GENERATED if built from valkey src/module.c) and why, and pages owned by valkey moved to valkey-io/valkey docs/ in valkey-io/valkey#5797.
 commands/acl-cat.md	valkey	core
 commands/acl-delrole.md	valkey	core
 commands/acl-deluser.md	valkey	core
